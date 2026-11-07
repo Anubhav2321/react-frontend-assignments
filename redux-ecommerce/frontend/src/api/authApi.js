@@ -1,22 +1,17 @@
-import { apiClient } from './client.js';
+import { storageService } from '../services/storageService.js';
 
 export const register = async (userData) => {
-  const response = await apiClient.post('/auth/register', userData);
-  return response.data;
+  return storageService.register(userData);
 };
 
 export const login = async (credentials) => {
-  const response = await apiClient.post('/auth/login', credentials);
-  return response.data;
+  return storageService.login(credentials);
 };
 
 export const logout = async () => {
-  const response = await apiClient.post('/auth/logout');
-  return response.data;
+  return storageService.logout();
 };
 
 export const getCurrentUser = async () => {
-  const response = await apiClient.get('/auth/me');
-  return response.data;
+  return storageService.getCurrentUser();
 };
-

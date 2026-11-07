@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { apiClient } from './client.js';
+import { FALLBACK_CATALOG, FALLBACK_CATEGORIES } from '../data/fallbackCatalog.js';
 
 const FAKESTORE_BASE = import.meta.env.VITE_FAKESTORE_URL || 'https://fakestoreapi.com';
 export const USD_TO_INR_RATE = 85;
@@ -56,7 +56,7 @@ export const sanitizeProductImage = (url, category = '') => {
 export const normalizeProduct = (item) => {
   if (!item) return null;
 
-  // If already in INR (> 500 typically, or converted from backend), use directly; otherwise multiply by rate
+  // If already in INR (> 500 typically, or from fallback catalog), use directly; otherwise multiply by rate
   let price = Number(item.price) || 0;
   if (price < 1000 && !item.isINRConverted) {
     price = Number((price * USD_TO_INR_RATE).toFixed(2));
@@ -79,53 +79,57 @@ export const normalizeProduct = (item) => {
 
 /**
  * Fetches all products. Attempts Fake Store API directly first.
- * If blocked/times out, seamlessly falls back to backend catalog proxy.
+ * If network is offline or times out, seamlessly uses fallback catalogue in client memory.
  */
 export const fetchAllProducts = async () => {
   try {
-    const res = await axios.get(`${FAKESTORE_BASE}/products`, { timeout: 4000 });
+    const res = await axios.get(`${FAKESTORE_BASE}/products`, { timeout: 3500 });
     if (Array.isArray(res.data) && res.data.length > 0) {
       return res.data.map(normalizeProduct);
     }
   } catch (err) {
-    console.warn(`[ProductAPI] External catalog fetch failed (${err.message}). Falling back to backend proxy.`);
+    console.warn(`[ProductAPI] External catalog fetch failed (${err.message}). Using client fallback catalog.`);
   }
 
-  // Fallback to backend catalogue (already in INR)
-  const backendRes = await apiClient.get('/products');
-  return (backendRes.data.products || []).map(normalizeProduct);
+  // Pure frontend fallback catalogue normalized in INR
+  return FALLBACK_CATALOG.map(normalizeProduct);
 };
 
 /**
- * Fetches a single product by ID with fallback
+ * Fetches a single product by ID with client fallback
  */
 export const fetchProductById = async (id) => {
+  const numericId = Number(id);
+
   try {
-    const res = await axios.get(`${FAKESTORE_BASE}/products/${id}`, { timeout: 4000 });
+    const res = await axios.get(`${FAKESTORE_BASE}/products/${numericId}`, { timeout: 3500 });
     if (res.data && res.data.id) {
       return normalizeProduct(res.data);
     }
   } catch (err) {
-    console.warn(`[ProductAPI] External product detail fetch failed (${err.message}). Falling back to backend proxy.`);
+    console.warn(`[ProductAPI] External product detail fetch failed (${err.message}). Using client fallback.`);
   }
 
-  const backendRes = await apiClient.get(`/products/${id}`);
-  return normalizeProduct(backendRes.data.product);
+  const fallback = FALLBACK_CATALOG.find((p) => p.id === numericId);
+  if (fallback) {
+    return normalizeProduct(fallback);
+  }
+
+  throw new Error(`Product #${id} could not be found`);
 };
 
 /**
- * Fetches categories with fallback
+ * Fetches categories with client fallback
  */
 export const fetchCategories = async () => {
   try {
-    const res = await axios.get(`${FAKESTORE_BASE}/products/categories`, { timeout: 4000 });
+    const res = await axios.get(`${FAKESTORE_BASE}/products/categories`, { timeout: 3500 });
     if (Array.isArray(res.data) && res.data.length > 0) {
       return res.data;
     }
   } catch (err) {
-    console.warn(`[ProductAPI] External categories fetch failed (${err.message}). Falling back to backend proxy.`);
+    console.warn(`[ProductAPI] External categories fetch failed (${err.message}). Using client fallback.`);
   }
 
-  const backendRes = await apiClient.get('/products/categories');
-  return backendRes.data.categories || [];
+  return FALLBACK_CATEGORIES;
 };
