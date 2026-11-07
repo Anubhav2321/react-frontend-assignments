@@ -1,23 +1,36 @@
-# ShopSphere — Production-Style MERN E-Commerce Application
+# ShopSphere — Premium Frontend E-Commerce Application
 
-ShopSphere is a full-featured, modern e-commerce web platform engineered with the complete **MERN Stack (MongoDB, Express.js, React 19, Node.js)** and **Redux Toolkit**.
+ShopSphere is a full-featured, modern e-commerce web platform engineered with **React 19, Vite 6, and Redux Toolkit**, running 100% on the frontend with **client-side LocalStorage persistence**.
 
-Built to reflect modern retail web applications, ShopSphere pairs a refined, responsive storefront UI with a secure backend API that enforces authoritative price verification, HTTP-only cookie authentication, and MongoDB order persistence.
+It delivers a complete production-grade online shopping experience — product discovery, instant search, responsive category filtering, cart management, user authentication, interactive payment gateway, and order tracking — with **zero backend servers or database installation required**.
 
 ---
 
 ## Key Highlights & Core Features
 
-* **Visual Design & Theming**: Premium typography, warm off-white tones with indigo accents in Light Mode, deep navy/slate in Dark Mode (interactive toggle in header), smooth micro-interactions, accessible keyboard navigation, and loading skeleton states.
-* **Indian Currency (INR / ₹)**: All catalogue pricing, line items, and totals are formatted in Indian Rupees (₹) using `Intl.NumberFormat('en-IN')` (e.g., `₹18,691.50`), with free delivery for orders $\ge ₹999$ and 5% GST.
-* **Real Payment UI with Audio Animation**: High-fidelity Indian payment gateway interface featuring:
+* **100% Standalone Frontend Architecture**: All state management, user accounts, sessions, and orders run natively in the browser with persistent `localStorage` synchronization.
+* **Visual Design & Theming**:
+  * Clean typography, warm off-white tones with indigo accents in Light Mode.
+  * Deep midnight slate in Dark Mode (interactive toggle in header with Redux Persist).
+  * Smooth micro-interactions, responsive grids, accessible keyboard navigation, and loading skeleton states.
+* **Indian Currency (INR / ₹)**:
+  * All catalogue pricing, line items, and totals are formatted in Indian Rupees (₹) using `Intl.NumberFormat('en-IN')` (e.g., `₹9,345.75`).
+  * Free express delivery for orders $\ge ₹999$ (flat ₹99 delivery below ₹999).
+  * Standard 5% GST tax calculation.
+* **Real Payment UI with Audio Animation**:
   * **UPI Apps**: Google Pay, PhonePe, Paytm, BHIM, CRED Pay, and Amazon Pay with branded SVG badges, quick VPA suffix chips, and an interactive scanning QR code with laser beam animation.
-  * **Debit / Credit Cards**: Visual ATM/Credit card preview updating live with card number, cardholder name, expiry, and CVV, supporting Visa, Mastercard, and RuPay.
+  * **Debit / Credit Cards**: Visual 3D ATM/Credit card preview updating live with card number, cardholder name, expiry, and CVV, supporting Visa, Mastercard, and RuPay.
   * **Net Banking**: HDFC Bank, State Bank of India (SBI), ICICI Bank, Axis Bank, and Kotak Bank logos.
   * **Audio Chime & Processing Animation**: Built-in Web Audio API synthesizer that plays the authentic multi-note UPI payment success chime with a 3-step security verification overlay.
-* **Secure Authentication**: Password hashing with `bcryptjs`, JWT stored in secure HTTP-only cookies, session check via `/api/auth/me`, and rate-limiting against brute force attacks.
-* **Order Isolation & Data Protection**: Strict authorization ensures customers can only inspect and retrieve their own orders (`403 Forbidden` on unauthorized access).
-* **Comprehensive Automated Tests**: 14 backend integration test cases (Supertest + Vitest) and 23 frontend unit/component test cases (React Testing Library + Vitest).
+* **User Authentication & Session Management**:
+  * Pre-seeded with instant 1-Click Demo Login (`anubhav@example.com` / `Password123!`).
+  * New user registration with email uniqueness validation.
+  * Active session persistence via `localStorage` and `authSlice`.
+* **Order History & Tracking**:
+  * Generates unique order IDs (`ORD-XXXXX-XXXX`).
+  * Saves item snapshots, shipping addresses, payment method, and timestamps.
+  * Complete order confirmation and persistent order history pages.
+* **Automated Test Coverage**: 34 automated unit and component test cases (Vitest + React Testing Library) passing with 100% success rate.
 
 ---
 
@@ -25,10 +38,14 @@ Built to reflect modern retail web applications, ShopSphere pairs a refined, res
 
 | Layer | Technologies |
 | :--- | :--- |
-| **Frontend** | React 19, Vite 6, Redux Toolkit, React Redux, React Router DOM v7, Redux Persist, Axios, Lucide React, React Hot Toast |
-| **Backend** | Node.js (ES modules), Express.js, MongoDB, Mongoose, bcryptjs, jsonwebtoken, cookie-parser, express-validator, Helmet, CORS, express-rate-limit |
-| **External Catalogue** | Fake Store API (`https://fakestoreapi.com`) with caching and resilient fallback |
-| **Testing** | Vitest, React Testing Library, Supertest, MongoDB Memory Server |
+| **Framework & Tooling** | React 19, Vite 6, JavaScript (ES modules) |
+| **State Management** | Redux Toolkit (`createSlice`, `createAsyncThunk`, `createEntityAdapter`, `createSelector`), React Redux |
+| **Persistence** | Redux Persist (Cart & UI Preferences) + `storageService` (LocalStorage Auth & Orders) |
+| **Routing** | React Router DOM v7 (with `ProtectedRoute`) |
+| **Icons & Notifications** | Lucide React, React Hot Toast |
+| **Audio Engine** | Web Audio API (Native synthesized UPI chime & UI clicks) |
+| **Product Catalogue** | Direct Fake Store API with automatic fallback to embedded Indian Rupees seed catalog |
+| **Testing** | Vitest, React Testing Library, JSDOM |
 
 ---
 
@@ -39,150 +56,99 @@ ShopSphere/
 ├── frontend/
 │   ├── public/
 │   ├── src/
-│   │   ├── api/                   # Centralized Axios client & API endpoints
-│   │   ├── app/                   # Redux store configuration, hooks & custom middleware
-│   │   ├── components/            # Reusable UI primitives, cards, skeletons, layout
-│   │   ├── features/              # Redux slices (products, cart, auth, orders, prefs)
-│   │   ├── pages/                 # Full application pages (Home, Catalog, Detail, Cart, Checkout, Auth, Orders)
+│   │   ├── api/                   # Normalized product, auth, and order API interfaces
+│   │   │   ├── authApi.js
+│   │   │   ├── orderApi.js
+│   │   │   └── productApi.js
+│   │   ├── app/                   # Redux store configuration, custom hooks & logger
+│   │   │   ├── hooks.js
+│   │   │   ├── loggerMiddleware.js
+│   │   │   └── store.js
+│   │   ├── components/            # Reusable UI components
+│   │   │   ├── checkout/          # RealPaymentUI (UPI, Cards, Net Banking, Audio Chime)
+│   │   │   ├── common/            # PriceDisplay, SafeImage, RatingStars, Modals, Breadcrumbs
+│   │   │   ├── layout/            # Header (Dark/Light toggle), Footer, MainLayout
+│   │   │   └── products/          # ProductCard, ProductGrid
+│   │   ├── data/                  # Embedded INR Fallback Catalog (20 normalized products)
+│   │   │   └── fallbackCatalog.js
+│   │   ├── features/              # Redux slices
+│   │   │   ├── auth/              # authSlice (login, register, session)
+│   │   │   ├── cart/              # cartSlice (items, subtotal, shipping, tax)
+│   │   │   ├── orders/            # ordersSlice (order creation, history)
+│   │   │   ├── preferences/       # preferencesSlice (theme light/dark)
+│   │   │   └── products/          # productsSlice (entity adapter, filters, search, sort)
+│   │   ├── pages/                 # Full pages (Home, Products, Detail, Cart, Checkout, etc.)
 │   │   ├── routes/                # Route definitions & ProtectedRoute wrapper
-│   │   ├── styles/                # Design tokens, variables & responsive CSS
-│   │   ├── tests/                 # RTL + Vitest automated test specs
+│   │   ├── services/              # Storage engine (LocalStorage Users & Orders)
+│   │   │   └── storageService.js
+│   │   ├── styles/                # CSS custom properties, design tokens & reset
+│   │   │   ├── global.css
+│   │   │   └── variables.css
+│   │   ├── tests/                 # Vitest & RTL test suites (34 tests)
+│   │   │   ├── cartSlice.test.js
+│   │   │   ├── components.test.jsx
+│   │   │   ├── productsSlice.test.js
+│   │   │   └── storageService.test.js
+│   │   ├── utils/                 # Audio synthesizer (Web Audio API)
 │   │   ├── App.jsx
 │   │   └── main.jsx
+│   ├── .env
 │   ├── .env.example
 │   ├── package.json
 │   └── vite.config.js
 │
-├── backend/
-│   ├── config/                    # Mongoose database connection
-│   ├── controllers/               # Auth, Order, and Product catalog controllers
-│   ├── middleware/                # JWT auth protector, error handler & 404 handler
-│   ├── models/                    # Mongoose User and Order schemas
-│   ├── routes/                    # API route definitions & rate-limiter bindings
-│   ├── services/                  # Catalog service with authoritative pricing recalculation
-│   ├── tests/                     # Supertest + Vitest integration test suite
-│   ├── validators/                # express-validator request schemas
-│   ├── app.js                     # Express app instance & middleware configuration
-│   ├── server.js                  # HTTP server listener & graceful shutdown handlers
-│   ├── .env.example
-│   └── package.json
-│
-├── docs/
-│   ├── API.md                     # Complete REST API reference
-│   ├── SETUP.md                   # Step-by-step Windows PowerShell guide
-│   └── ARCHITECTURE.md            # Architecture diagrams, Redux data flow & security
-│
+├── docs/                          # Architecture & setup guides
 ├── .gitignore
 └── README.md
 ```
 
 ---
 
-## Quick Start Guide (Windows / PowerShell)
+## Quick Start (Run in Seconds)
 
-### 1. Prerequisites
-* **Node.js** v18+ installed.
-* **MongoDB** (local service on `mongodb://127.0.0.1:27017` or MongoDB Atlas cloud cluster).
+Because all logic runs directly in the frontend, there are **no backend databases, Node server processes, or extra ports** required.
 
-### 2. Environment Variables Setup
-Copy the example files in both directories:
-
-```powershell
-# In backend
-cd backend
-Copy-Item .env.example .env
-
-# In frontend
-cd ..\frontend
-Copy-Item .env.example .env
-```
-
-### 3. Install Dependencies
-```powershell
-# Install backend packages
-cd backend
-npm install
-
-# Install frontend packages
-cd ..\frontend
-npm install
-```
-
-### 4. Run the Application
-Open two separate PowerShell terminals:
-
-**Terminal 1 (Backend API):**
-```powershell
-cd backend
-npm run dev
-# Running on http://localhost:5000 (Health check: http://localhost:5000/api/health)
-```
-
-**Terminal 2 (Frontend React App):**
+### 1. Install Dependencies
 ```powershell
 cd frontend
-npm run dev
-# Running on http://localhost:5173
+npm install
 ```
 
-Navigate your browser to **`http://localhost:5173`**.
+### 2. Run the Development Server
+```powershell
+npm run dev
+```
+Open **`http://localhost:5173`** in your browser.
+
+---
+
+## Demo Accounts (Instant Testing)
+
+You can click **"Instant Demo Sign-In (1-Click)"** on the `/login` page or use these credentials:
+
+| Email | Password | Role |
+| :--- | :--- | :--- |
+| `anubhav@example.com` | `Password123!` | Customer (Pre-loaded with order history) |
+| `priya@example.com` | `Password123!` | Customer |
+
+You can also click **"Create account"** to register any new account; it will persist in your browser's `localStorage`.
 
 ---
 
 ## Running Automated Tests
 
-All automated tests have been executed and verified:
-
+Run the full Vitest suite:
 ```powershell
-# 1. Run Backend Integration Tests (14 tests passed)
-cd backend
-npm test
+cd frontend
+npx vitest run
+```
+**Result**: 34 passed (34 total) across 4 test files.
 
-# 2. Run Frontend Component & Redux Tests (23 tests passed)
-cd ..\frontend
-npm test
+## Building for Production
 
-# 3. Production Build Check (Zero errors)
-cd ..\frontend
+Compile minified production assets:
+```powershell
+cd frontend
 npm run build
 ```
-
----
-
-## REST API Summary
-
-| Method | Endpoint | Access | Description |
-| :--- | :--- | :--- | :--- |
-| `POST` | `/api/auth/register` | Public | Register new user account with hashed password |
-| `POST` | `/api/auth/login` | Public | Authenticate user & set HTTP-only cookie |
-| `POST` | `/api/auth/logout` | Public | Clear HTTP-only cookie session |
-| `GET` | `/api/auth/me` | Private | Retrieve current authenticated user |
-| `POST` | `/api/orders` | Private | Place order with authoritative price recalculation |
-| `GET` | `/api/orders` | Private | Retrieve authenticated user's order history |
-| `GET` | `/api/orders/:orderId` | Private | Retrieve order detail (rejects unauthorized users with 403) |
-| `GET` | `/api/products` | Public | List catalog products (with caching and fallback) |
-| `GET` | `/api/products/categories` | Public | List catalog categories |
-| `GET` | `/api/products/:id` | Public | Get single product detail |
-| `GET` | `/api/health` | Public | Server uptime and health verification |
-
-For full payload details and response schemas, see [docs/API.md](docs/API.md).
-
----
-
-## Security Model
-
-1. **Password Hashing**: Bcrypt with salt rounds = 10; plaintext passwords are never stored.
-2. **HTTP-Only Cookies**: Authentication tokens are transmitted in HTTP-only, SameSite cookies to protect against cross-site scripting (XSS) credential theft.
-3. **Price Recalculation**: The backend rejects client-submitted prices, fetching authoritative product prices from the catalog service.
-4. **Rate Limiting**: Authentication endpoints are rate-limited to mitigate brute-force attacks.
-5. **Security Headers**: Helmet middleware automatically sets security headers including HSTS, frame protection, and content type options.
-6. **Authorization Isolation**: Orders are linked to user ObjectIds in MongoDB and verified on every query.
-
----
-
-## Documentation
-
-* [API Reference](docs/API.md)
-* [Windows Setup & Troubleshooting](docs/SETUP.md)
-* [Architectural Design & Diagrams](docs/ARCHITECTURE.md)
-
+Outputs optimized bundles into `frontend/dist/`.
