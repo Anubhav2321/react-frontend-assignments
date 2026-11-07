@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { Eye, EyeOff, Lock, Mail, ArrowRight, AlertCircle } from 'lucide-react';
+import { Eye, EyeOff, Lock, Mail, ArrowRight, AlertCircle, Sparkles } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAppDispatch, useAppSelector } from '../app/hooks.js';
 import {
@@ -47,6 +47,18 @@ export const LoginPage = () => {
     }
     setClientErrors(errors);
     return Object.keys(errors).length === 0;
+  };
+
+  const handleDemoLogin = async () => {
+    setEmail('anubhav@example.com');
+    setPassword('Password123!');
+    try {
+      await dispatch(loginUser({ email: 'anubhav@example.com', password: 'Password123!' })).unwrap();
+      toast.success('Signed in with Demo Account!');
+      navigate(from, { replace: true });
+    } catch (err) {
+      // Handled via redux state authError
+    }
   };
 
   const handleSubmit = async (e) => {
@@ -202,6 +214,27 @@ export const LoginPage = () => {
                 <ArrowRight size={18} />
               </span>
             )}
+          </button>
+
+          <button
+            type="button"
+            onClick={handleDemoLogin}
+            disabled={status === 'loading'}
+            className="btn btn-secondary"
+            style={{
+              width: '100%',
+              marginTop: '0.75rem',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '0.5rem',
+              borderColor: 'var(--primary-400)',
+              color: 'var(--primary-600)',
+              backgroundColor: 'rgba(79, 70, 229, 0.05)',
+            }}
+          >
+            <Sparkles size={16} />
+            <span>Instant Demo Sign-In (1-Click)</span>
           </button>
         </form>
 

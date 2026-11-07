@@ -87,6 +87,10 @@ export const CheckoutPage = () => {
         items: cartItems.map((item) => ({
           productId: item.id,
           quantity: item.quantity,
+          title: item.title,
+          price: item.price,
+          image: item.image,
+          category: item.category,
         })),
         shippingAddress: shippingForm,
         paymentMethod: paymentMethodName || 'UPI (Google Pay)',
