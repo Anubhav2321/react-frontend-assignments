@@ -1,61 +1,158 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { getBlogs, deleteBlog } from '../services/blogApi';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  getBlogs,
+  deleteBlog,
+  BLOG_CATEGORIES
+} from '../services/blogApi';
 import BlogGrid from '../components/BlogGrid';
 import SearchBar from '../components/SearchBar';
 import Loading from '../components/Loading';
 import ErrorMessage from '../components/ErrorMessage';
 import EmptyState from '../components/EmptyState';
 import BlogModal from '../components/BlogModal';
-import { useToast } from '../components/ToastContext';
-import { motion } from 'framer-motion';
-import { TrendingUp, Users, Award, Mail, ArrowRight, Zap, Shield, Globe } from 'lucide-react';
+import { useToast } from '../hooks/useToast';
+import { getWordCount, getReadingTime, getExcerpt } from '../utils/wordCounter';
+import {
+  LayoutGrid,
+  List,
+  Bookmark,
+  Clock,
+  Heart,
+  ArrowRight,
+  Mail,
+  SlidersHorizontal
+} from 'lucide-react';
 import './Home.css';
 
-const Home = ({ searchInputRef }) => {
+const Home = ({
+  searchInputRef,
+  bookmarks = [],
+  onToggleBookmark,
+  onBlogsMutated
+}) => {
   const [blogs, setBlogs] = useState([]);
-  const [filteredBlogs, setFilteredBlogs] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
+
   const [searchQuery, setSearchQuery] = useState('');
-  
+  const [selectedCategory, setSelectedCategory] = useState('All');
+  const [sortBy, setSortBy] = useState('newest');
+  const [viewMode, setViewMode] = useState('grid');
+  const [digestEmail, setDigestEmail] = useState('');
+
   // Delete Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [blogToDelete, setBlogToDelete] = useState(null);
-  
+
   const { addToast } = useToast();
 
-  const fetchBlogs = async () => {
+  const loadBlogs = useCallback(async () => {
     setIsLoading(true);
     setError(null);
     try {
       const data = await getBlogs();
-      const sortedData = data.sort((a, b) => new Date(b.date) - new Date(a.date));
-      setBlogs(sortedData);
-      setFilteredBlogs(sortedData);
-    } catch (err) {
-      setError("Unable to load blogs. Please check whether the JSON Server is running.");
+      const sorted = [...data].sort((a, b) => new Date(b.date) - new Date(a.date));
+      setBlogs(sorted);
+    } catch {
+      setError('Unable to load stories from the local archive.');
     } finally {
       setIsLoading(false);
     }
-  };
-
-  useEffect(() => {
-    fetchBlogs();
   }, []);
 
   useEffect(() => {
-    if (searchQuery.trim() === '') {
-      setFilteredBlogs(blogs);
-    } else {
-      const query = searchQuery.toLowerCase();
-      const filtered = blogs.filter(blog => 
-        blog.title.toLowerCase().includes(query) ||
-        blog.author.toLowerCase().includes(query) ||
-        blog.content.toLowerCase().includes(query)
+    const timer = setTimeout(() => {
+      loadBlogs();
+    }, 0);
+
+    const handleReset = () => loadBlogs();
+    window.addEventListener('folio-archive-reset', handleReset);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('folio-archive-reset', handleReset);
+    };
+  }, [loadBlogs]);
+
+  // Live archive metrics
+  const archiveStats = useMemo(() => {
+    const totalWords = blogs.reduce((sum, b) => sum + getWordCount(b.content), 0);
+    const authors = new Set(blogs.map((b) => (b.author || '').trim()).filter(Boolean));
+    return {
+      totalStories: blogs.length,
+      totalWords,
+      savedCount: blogs.filter((b) => bookmarks.includes(String(b.id))).length,
+      authorCount: authors.size
+    };
+  }, [blogs, bookmarks]);
+
+  // Category counts
+  const categoryCounts = useMemo(() => {
+    const counts = { All: blogs.length, Saved: 0 };
+    BLOG_CATEGORIES.forEach((cat) => {
+      counts[cat] = 0;
+    });
+    blogs.forEach((b) => {
+      if (bookmarks.includes(String(b.id))) counts.Saved += 1;
+      const cat = b.category || 'Strategy';
+      counts[cat] = (counts[cat] || 0) + 1;
+    });
+    return counts;
+  }, [blogs, bookmarks]);
+
+  // Lead featured story (shown in default browsing view)
+  const showFeaturedSpotlight =
+    !isLoading &&
+    !error &&
+    blogs.length > 1 &&
+    selectedCategory === 'All' &&
+    searchQuery.trim() === '' &&
+    sortBy === 'newest';
+
+  const featuredBlog = useMemo(() => {
+    if (!showFeaturedSpotlight) return null;
+    return blogs.find((b) => b.featured) || blogs[0];
+  }, [blogs, showFeaturedSpotlight]);
+
+  // Filtered and sorted articles
+  const displayedBlogs = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+
+    let result = blogs.filter((blog) => {
+      if (selectedCategory === 'Saved') {
+        if (!bookmarks.includes(String(blog.id))) return false;
+      } else if (selectedCategory !== 'All') {
+        if ((blog.category || 'Strategy') !== selectedCategory) return false;
+      }
+
+      if (!q) return true;
+      return (
+        blog.title.toLowerCase().includes(q) ||
+        (blog.subtitle || '').toLowerCase().includes(q) ||
+        blog.author.toLowerCase().includes(q) ||
+        (blog.category || '').toLowerCase().includes(q) ||
+        blog.content.toLowerCase().includes(q) ||
+        (blog.tags || []).some((t) => t.toLowerCase().includes(q))
       );
-      setFilteredBlogs(filtered);
+    });
+
+    if (featuredBlog && showFeaturedSpotlight) {
+      result = result.filter((b) => b.id !== featuredBlog.id);
     }
-  }, [searchQuery, blogs]);
+
+    const sorted = [...result];
+    if (sortBy === 'oldest') {
+      sorted.sort((a, b) => new Date(a.date) - new Date(b.date));
+    } else if (sortBy === 'endorsed') {
+      sorted.sort((a, b) => (b.likes || 0) - (a.likes || 0));
+    } else if (sortBy === 'longest') {
+      sorted.sort((a, b) => getWordCount(b.content) - getWordCount(a.content));
+    } else {
+      sorted.sort((a, b) => new Date(b.date) - new Date(a.date));
+    }
+
+    return sorted;
+  }, [blogs, searchQuery, selectedCategory, sortBy, bookmarks, featuredBlog, showFeaturedSpotlight]);
 
   const handleDeleteClick = (blog) => {
     setBlogToDelete(blog);
@@ -64,200 +161,282 @@ const Home = ({ searchInputRef }) => {
 
   const confirmDelete = async () => {
     if (!blogToDelete) return;
-    
     try {
       await deleteBlog(blogToDelete.id);
-      addToast('Blog deleted successfully');
-      setBlogs(blogs.filter(b => b.id !== blogToDelete.id));
+      addToast('Story deleted from archive');
+      setBlogs((prev) => prev.filter((b) => b.id !== blogToDelete.id));
       setIsModalOpen(false);
       setBlogToDelete(null);
-    } catch (err) {
-      addToast('Failed to delete blog', 'error');
+      onBlogsMutated?.();
+    } catch {
+      addToast('Failed to delete story', 'error');
     }
   };
 
-  // Animation variants
-  const containerVariants = {
-    hidden: { opacity: 0 },
-    visible: { 
-      opacity: 1,
-      transition: { staggerChildren: 0.1 }
-    }
+  const clearAllFilters = () => {
+    setSearchQuery('');
+    setSelectedCategory('All');
+    setSortBy('newest');
   };
 
-  const itemVariants = {
-    hidden: { y: 20, opacity: 0 },
-    visible: { 
-      y: 0, 
-      opacity: 1,
-      transition: { type: 'spring', stiffness: 100 }
-    }
+  const handleDigestSubmit = (e) => {
+    e.preventDefault();
+    if (!digestEmail.trim()) return;
+    addToast(`Subscribed ${digestEmail.trim()} to weekly dispatches`);
+    setDigestEmail('');
   };
 
   return (
     <div className="home-page">
-      <section className="hero-section">
-        <div className="hero-content">
-          <motion.h1 
-            className="hero-title"
-            initial={{ opacity: 0, y: -20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8, ease: "easeOut" }}
-          >
-            Insights for the <br/>
-            <span className="highlight">Modern Enterprise.</span>
-          </motion.h1>
-          
-          <motion.p 
-            className="hero-subtitle"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.8, delay: 0.3 }}
-          >
-            Expert perspectives on leadership, technology, and strategies driving business transformation.
-          </motion.p>
-          
-          <motion.div 
-            className="hero-search-wrapper"
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8, delay: 0.5 }}
-          >
-            <SearchBar searchQuery={searchQuery} setSearchQuery={setSearchQuery} ref={searchInputRef} />
-          </motion.div>
-        </div>
-        
-        <motion.div 
-          className="hero-image-wrapper"
-          initial={{ opacity: 0, x: 30 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ duration: 0.8, delay: 0.4 }}
-        >
-          <div className="premium-image-container glass">
-            <img 
-              src="https://images.unsplash.com/photo-1504384308090-c894fdcc538d?q=80&w=1200&auto=format&fit=crop" 
-              alt="Enterprise Technology" 
-              className="hero-premium-image"
+      {/* Masthead Hero */}
+      <section className="masthead-section neu-surface">
+        <div className="masthead-copy">
+          <div className="masthead-eyebrow-row">
+            <span className="status-dot" aria-hidden="true" />
+            <span className="masthead-eyebrow">Independent Editorial Journal · Issue 04</span>
+          </div>
+
+          <h1 className="masthead-title">
+            Thoughtful writing on systems, leadership, and durable craft.
+          </h1>
+
+          <p className="masthead-subtitle">
+            Field notes, architectural essays, and operational perspectives written by practitioners—curated in a calm, distraction-free reading room.
+          </p>
+
+          <div className="masthead-search-row">
+            <SearchBar
+              searchQuery={searchQuery}
+              setSearchQuery={setSearchQuery}
+              ref={searchInputRef}
             />
-            <div className="image-overlay-gradient"></div>
-            
-            {/* Floating badge for extra premium feel */}
-            <motion.div 
-              className="floating-badge glass"
-              animate={{ y: [0, -10, 0] }}
-              transition={{ repeat: Infinity, duration: 4, ease: "easeInOut" }}
-            >
-              <Award size={20} className="badge-icon" />
-              <div>
-                <span className="badge-title">Award Winning</span>
-                <span className="badge-subtitle">Platform 2024</span>
+          </div>
+        </div>
+
+        <aside className="masthead-ledger" aria-label="Live archive telemetry">
+          <div className="ledger-header">
+            <span className="ledger-title">Archive Ledger</span>
+            <span className="ledger-badge">Live</span>
+          </div>
+          <div className="ledger-grid">
+            <div className="ledger-cell">
+              <span className="ledger-value">{archiveStats.totalStories}</span>
+              <span className="ledger-label">Published Stories</span>
+            </div>
+            <div className="ledger-cell">
+              <span className="ledger-value">{archiveStats.totalWords.toLocaleString()}</span>
+              <span className="ledger-label">Words Indexed</span>
+            </div>
+            <div className="ledger-cell">
+              <span className="ledger-value">{archiveStats.authorCount}</span>
+              <span className="ledger-label">Contributors</span>
+            </div>
+            <div className="ledger-cell">
+              <span className="ledger-value">{archiveStats.savedCount}</span>
+              <span className="ledger-label">In Reading List</span>
+            </div>
+          </div>
+        </aside>
+      </section>
+
+      {/* Featured Lead Story */}
+      {featuredBlog && (
+        <section className="featured-section" aria-label="Lead story">
+          <article className="featured-card neu-surface">
+            <Link to={`/blog/${featuredBlog.id}`} className="featured-media-bezel">
+              <div className="featured-media-frame">
+                {featuredBlog.imageUrl ? (
+                  <img src={featuredBlog.imageUrl} alt={featuredBlog.title} className="featured-image" />
+                ) : (
+                  <div className="featured-image-fallback">Lead Essay</div>
+                )}
               </div>
-            </motion.div>
-          </div>
-        </motion.div>
-      </section>
+            </Link>
 
-      <motion.section 
-        className="stats-section glass"
-        initial={{ opacity: 0, y: 30 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true }}
-        transition={{ duration: 0.6 }}
-      >
-        <div className="stat-item">
-          <div className="stat-icon"><Users size={28} /></div>
-          <h3 className="stat-value">2M+</h3>
-          <p className="stat-label">Monthly Readers</p>
-        </div>
-        <div className="stat-item">
-          <div className="stat-icon"><TrendingUp size={28} /></div>
-          <h3 className="stat-value">5K+</h3>
-          <p className="stat-label">Expert Articles</p>
-        </div>
-        <div className="stat-item">
-          <div className="stat-icon"><Award size={28} /></div>
-          <h3 className="stat-value">Top 10</h3>
-          <p className="stat-label">Business Publications</p>
-        </div>
-      </motion.section>
+            <div className="featured-body">
+              <div className="featured-meta-row">
+                <span className="featured-tag">Lead Dispatch</span>
+                <span className="featured-cat">{featuredBlog.category || 'Architecture'}</span>
+                <span className="featured-read-time">
+                  <Clock size={13} /> {getReadingTime(featuredBlog.content)} min read
+                </span>
+              </div>
 
-      <section className="categories-section">
-        <div className="category-header">
-          <h2 className="section-title">Explore Topics</h2>
-          <p className="section-subtitle">Deep dives into the trends shaping tomorrow.</p>
-        </div>
-        <div className="categories-grid">
-          <motion.div className="category-card glass" whileHover={{ y: -5 }}>
-            <Zap className="category-icon" />
-            <h3>Technology</h3>
-            <p>AI, Cloud, and Engineering.</p>
-          </motion.div>
-          <motion.div className="category-card glass" whileHover={{ y: -5 }}>
-            <Globe className="category-icon" />
-            <h3>Global Markets</h3>
-            <p>Economic trends and insights.</p>
-          </motion.div>
-          <motion.div className="category-card glass" whileHover={{ y: -5 }}>
-            <Shield className="category-icon" />
-            <h3>Cybersecurity</h3>
-            <p>Protecting the modern enterprise.</p>
-          </motion.div>
-        </div>
-      </section>
+              <Link to={`/blog/${featuredBlog.id}`}>
+                <h2 className="featured-title">{featuredBlog.title}</h2>
+              </Link>
 
-      <motion.section 
-        className="content-section"
-        variants={containerVariants}
-        initial="hidden"
-        whileInView="visible"
-        viewport={{ once: true, amount: 0.1 }}
-      >
-        <motion.h2 variants={itemVariants} className="section-heading">Featured Articles</motion.h2>
-        
-        {isLoading ? (
-          <motion.div variants={itemVariants}><Loading /></motion.div>
-        ) : error ? (
-          <motion.div variants={itemVariants}>
-            <ErrorMessage message={error} onRetry={fetchBlogs} />
-          </motion.div>
-        ) : blogs.length === 0 ? (
-          <motion.div variants={itemVariants}><EmptyState /></motion.div>
-        ) : filteredBlogs.length === 0 ? (
-          <motion.div variants={itemVariants}><EmptyState isSearch={true} /></motion.div>
-        ) : (
-          <motion.div variants={itemVariants}>
-            <BlogGrid blogs={filteredBlogs} onDeleteClick={handleDeleteClick} />
-          </motion.div>
-        )}
-      </motion.section>
+              <p className="featured-excerpt">
+                {featuredBlog.subtitle || getExcerpt(featuredBlog.content, 38)}
+              </p>
 
-      <motion.section 
-        className="newsletter-section glass"
-        initial={{ opacity: 0, scale: 0.95 }}
-        whileInView={{ opacity: 1, scale: 1 }}
-        viewport={{ once: true }}
-      >
-        <div className="newsletter-content">
-          <div className="newsletter-icon-wrapper">
-            <Mail size={40} className="newsletter-icon" />
-          </div>
-          <h2>Stay Ahead of the Curve</h2>
-          <p>Join 50,000+ executives receiving our weekly insights directly to their inbox.</p>
-          <form className="newsletter-form" onSubmit={(e) => { e.preventDefault(); addToast('Subscribed successfully!', 'success'); }}>
-            <input type="email" placeholder="Enter your work email" className="form-control" required />
-            <button type="submit" className="btn btn-primary">
-              Subscribe <ArrowRight size={18} />
+              <div className="featured-footer">
+                <div className="featured-byline">
+                  <span className="featured-author">{featuredBlog.author}</span>
+                  <span className="featured-date">
+                    {new Date(featuredBlog.date).toLocaleDateString('en-US', {
+                      month: 'long',
+                      day: 'numeric',
+                      year: 'numeric'
+                    })}
+                  </span>
+                </div>
+
+                <div className="featured-actions">
+                  <span className="featured-likes">
+                    <Heart size={14} /> {featuredBlog.likes || 0}
+                  </span>
+                  <button
+                    type="button"
+                    className={`icon-btn ${bookmarks.includes(String(featuredBlog.id)) ? 'is-active' : ''}`}
+                    onClick={() => onToggleBookmark(featuredBlog.id)}
+                    aria-label="Save lead story"
+                  >
+                    <Bookmark
+                      size={16}
+                      fill={bookmarks.includes(String(featuredBlog.id)) ? 'currentColor' : 'none'}
+                    />
+                  </button>
+                  <Link to={`/blog/${featuredBlog.id}`} className="btn btn-primary">
+                    Read Essay <ArrowRight size={16} />
+                  </Link>
+                </div>
+              </div>
+            </div>
+          </article>
+        </section>
+      )}
+
+      {/* Filter & View Controls */}
+      <section className="controls-bar" aria-label="Filter and sort articles">
+        <div className="topic-pills" role="tablist" aria-label="Topics">
+          {['All', ...BLOG_CATEGORIES, 'Saved'].map((topic) => (
+            <button
+              key={topic}
+              type="button"
+              role="tab"
+              aria-selected={selectedCategory === topic}
+              className={`topic-pill ${selectedCategory === topic ? 'is-active' : ''}`}
+              onClick={() => setSelectedCategory(topic)}
+            >
+              <span>{topic}</span>
+              <span className="topic-count">{categoryCounts[topic] || 0}</span>
             </button>
-          </form>
+          ))}
         </div>
-      </motion.section>
 
-      <BlogModal 
+        <div className="toolbar-right">
+          <label className="sort-control" aria-label="Sort stories">
+            <SlidersHorizontal size={14} className="sort-icon" />
+            <select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value)}
+              className="sort-select"
+            >
+              <option value="newest">Latest First</option>
+              <option value="oldest">Oldest First</option>
+              <option value="endorsed">Most Endorsed</option>
+              <option value="longest">Longest Read</option>
+            </select>
+          </label>
+
+          <div className="view-switch" role="group" aria-label="Layout view">
+            <button
+              type="button"
+              className={`view-switch-btn ${viewMode === 'grid' ? 'is-active' : ''}`}
+              onClick={() => setViewMode('grid')}
+              aria-label="Grid view"
+              title="Grid view"
+            >
+              <LayoutGrid size={16} />
+            </button>
+            <button
+              type="button"
+              className={`view-switch-btn ${viewMode === 'list' ? 'is-active' : ''}`}
+              onClick={() => setViewMode('list')}
+              aria-label="List view"
+              title="Editorial list view"
+            >
+              <List size={16} />
+            </button>
+          </div>
+        </div>
+      </section>
+
+      {/* Main Content Grid */}
+      <section className="content-section">
+        <div className="section-header-row">
+          <h2 className="section-heading">
+            {selectedCategory === 'All'
+              ? searchQuery.trim()
+                ? 'Search Results'
+                : 'Recent Essays'
+              : selectedCategory === 'Saved'
+                ? 'Saved Reading List'
+                : `${selectedCategory} Essays`}
+          </h2>
+          <span className="section-result-count">
+            Showing {displayedBlogs.length} {displayedBlogs.length === 1 ? 'article' : 'articles'}
+          </span>
+        </div>
+
+        {isLoading ? (
+          <Loading text="Fetching editorial archive..." />
+        ) : error ? (
+          <ErrorMessage message={error} onRetry={loadBlogs} />
+        ) : blogs.length === 0 ? (
+          <EmptyState />
+        ) : displayedBlogs.length === 0 && !featuredBlog ? (
+          <EmptyState isSearch={true} onClearFilters={clearAllFilters} />
+        ) : displayedBlogs.length === 0 && featuredBlog ? (
+          <div className="single-featured-note">
+            Only the Lead Dispatch above is currently in your archive. <Link to="/create">Write another story</Link>.
+          </div>
+        ) : (
+          <BlogGrid
+            blogs={displayedBlogs}
+            onDeleteClick={handleDeleteClick}
+            bookmarks={bookmarks}
+            onToggleBookmark={onToggleBookmark}
+            viewMode={viewMode}
+          />
+        )}
+      </section>
+
+      {/* Subtle Editorial Digest */}
+      <section className="digest-section neu-surface">
+        <div className="digest-copy">
+          <div className="digest-icon-well">
+            <Mail size={22} />
+          </div>
+          <div>
+            <h2 className="digest-title">Sunday Edition Dispatch</h2>
+            <p className="digest-text">
+              One thoughtful digest each Sunday morning. Carefully edited notes, zero tracking pixels.
+            </p>
+          </div>
+        </div>
+        <form className="digest-form" onSubmit={handleDigestSubmit}>
+          <input
+            type="email"
+            placeholder="you@domain.com"
+            className="form-control"
+            value={digestEmail}
+            onChange={(e) => setDigestEmail(e.target.value)}
+            required
+          />
+          <button type="submit" className="btn btn-primary">
+            Subscribe <ArrowRight size={16} />
+          </button>
+        </form>
+      </section>
+
+      <BlogModal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         onConfirm={confirmDelete}
-        title="Delete Blog"
-        message="Are you sure you want to delete this blog? This action cannot be undone."
+        title="Remove Story"
+        message={`Are you sure you want to remove "${blogToDelete?.title || 'this story'}"? This action cannot be undone.`}
       />
     </div>
   );
