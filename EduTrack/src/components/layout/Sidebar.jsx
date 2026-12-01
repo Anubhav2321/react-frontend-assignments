@@ -8,11 +8,18 @@ import {
   BarChart3,
   Settings,
   GraduationCap,
-  Sparkles,
   ShieldCheck,
 } from 'lucide-react';
+import { useAppSelector } from '../../app/hooks';
+import { selectAttendanceThreshold } from '../../features/preferences/preferencesSlice';
+import { selectTotalStudentsCount } from '../../features/students/studentsSlice';
+import { selectAllSubjects } from '../../features/subjects/subjectsSlice';
 
 export const Sidebar = ({ isCollapsed, isMobileOpen, onCloseMobile }) => {
+  const threshold = useAppSelector(selectAttendanceThreshold);
+  const totalStudents = useAppSelector(selectTotalStudentsCount);
+  const subjectsCount = useAppSelector(selectAllSubjects).length;
+
   const navItems = [
     { to: '/', label: 'Dashboard', icon: LayoutDashboard },
     { to: '/students', label: 'Students', icon: Users },
@@ -30,9 +37,9 @@ export const Sidebar = ({ isCollapsed, isMobileOpen, onCloseMobile }) => {
           style={{
             position: 'fixed',
             inset: 0,
-            backgroundColor: 'rgba(15, 23, 42, 0.6)',
+            backgroundColor: 'var(--glass-overlay)',
             zIndex: 35,
-            backdropFilter: 'blur(4px)',
+            backdropFilter: 'blur(6px)',
           }}
         />
       )}
@@ -44,28 +51,16 @@ export const Sidebar = ({ isCollapsed, isMobileOpen, onCloseMobile }) => {
         <div className="sidebar-header">
           <NavLink to="/" className="brand-badge" onClick={onCloseMobile}>
             <div className="brand-icon">
-              <GraduationCap size={22} />
+              <GraduationCap size={20} />
             </div>
             <div>
-              <span className="brand-name">AttendEase</span>
-              <div
-                style={{
-                  fontSize: '0.62rem',
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.08em',
-                  color: '#818cf8',
-                  fontWeight: 700,
-                  marginTop: '-2px',
-                }}
-                className="brand-name"
-              >
-                Campus Edition
-              </div>
+              <span className="brand-name">EduTrack</span>
+              <div className="brand-name brand-sub">Academic Registry</div>
             </div>
           </NavLink>
         </div>
 
-        <div className="nav-section-title">Navigation</div>
+        <div className="nav-section-title">Workspace</div>
 
         <ul className="nav-links">
           {navItems.map((item) => {
@@ -78,7 +73,7 @@ export const Sidebar = ({ isCollapsed, isMobileOpen, onCloseMobile }) => {
                   onClick={onCloseMobile}
                   end={item.to === '/'}
                 >
-                  <Icon size={19} />
+                  <Icon size={18} />
                   <span className="nav-text">{item.label}</span>
                 </NavLink>
               </li>
@@ -88,12 +83,12 @@ export const Sidebar = ({ isCollapsed, isMobileOpen, onCloseMobile }) => {
 
         <div className="sidebar-footer">
           <div className="academic-badge">
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontWeight: 700 }}>
-              <ShieldCheck size={15} color="#818cf8" />
-              <span>Institutional Grade</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+              <ShieldCheck size={15} color="var(--primary-500)" />
+              <span>Policy Active</span>
             </div>
-            <p style={{ marginTop: '0.35rem', opacity: 0.8, fontSize: '0.7rem', lineHeight: 1.4 }}>
-              Redux Toolkit state layer with verified persistence.
+            <p className="tabular-nums" style={{ marginTop: '0.32rem', color: 'var(--text-muted)', fontSize: '0.7rem', lineHeight: 1.45 }}>
+              {threshold}% compliance floor • {totalStudents} students • {subjectsCount} courses
             </p>
           </div>
         </div>

@@ -6,28 +6,36 @@ import {
   ShieldAlert,
   Bell,
   Search,
+  Sun,
+  Moon,
 } from 'lucide-react';
-import { useAppSelector } from '../../app/hooks';
-import { selectAttendanceThreshold } from '../../features/preferences/preferencesSlice';
+import { useAppDispatch, useAppSelector } from '../../app/hooks';
+import {
+  selectAttendanceThreshold,
+  selectTheme,
+  toggleTheme,
+} from '../../features/preferences/preferencesSlice';
 import { selectLowAttendanceStudents } from '../../selectors/attendanceSelectors';
 
 const PAGE_TITLES = {
   '/': 'Academic Dashboard',
   '/students': 'Student Directory',
-  '/attendance': 'Class Attendance Management',
-  '/subjects': 'Curriculum & Course Catalog',
-  '/reports': 'Attendance Analytics & Auditing',
-  '/settings': 'System Settings & Thresholds',
+  '/attendance': 'Class Attendance',
+  '/subjects': 'Course Catalog',
+  '/reports': 'Auditing & Reports',
+  '/settings': 'System Settings',
 };
 
-export const Topbar = ({ onToggleSidebar }) => {
+export const Topbar = ({ onToggleSidebar, onOpenCommandPalette }) => {
   const location = useLocation();
   const navigate = useNavigate();
+  const dispatch = useAppDispatch();
+
   const currentThreshold = useAppSelector(selectAttendanceThreshold);
   const lowStudents = useAppSelector(selectLowAttendanceStudents);
-  const currentTitle = PAGE_TITLES[location.pathname] || 'AttendEase';
+  const theme = useAppSelector(selectTheme);
+  const currentTitle = PAGE_TITLES[location.pathname] || 'EduTrack';
 
-  // Support custom profile image with multi-extension fallback: jpg -> png -> svg -> initials
   const [profileSrcIndex, setProfileSrcIndex] = useState(0);
   const profileSources = ['/profile.jpg', '/profile.png', '/profile.svg'];
 
@@ -35,11 +43,10 @@ export const Topbar = ({ onToggleSidebar }) => {
     if (profileSrcIndex < profileSources.length - 1) {
       setProfileSrcIndex((prev) => prev + 1);
     } else {
-      setProfileSrcIndex(-1); // show initials AS
+      setProfileSrcIndex(-1);
     }
   };
 
-  // Format today's date
   const todayDateFormatted = new Date().toLocaleDateString('en-US', {
     weekday: 'short',
     month: 'short',
@@ -57,86 +64,58 @@ export const Topbar = ({ onToggleSidebar }) => {
         >
           <Menu size={18} />
         </button>
-        <div>
-          <h1 className="page-title">{currentTitle}</h1>
-        </div>
+        <h1 className="page-title">{currentTitle}</h1>
       </div>
 
       <div className="topbar-right">
-        {/* Quick Search Shortcut Pill */}
-        <div
-          onClick={() => navigate('/students')}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.45rem',
-            padding: '0.32rem 0.75rem',
-            backgroundColor: 'var(--slate-100)',
-            border: '1px solid var(--slate-200)',
-            borderRadius: 'var(--radius-full)',
-            color: 'var(--slate-500)',
-            fontSize: '0.78rem',
-            cursor: 'pointer',
-            transition: 'all 0.15s ease',
-          }}
-          title="Click to search students roster"
+        {/* Command Palette Trigger */}
+        <button
+          type="button"
+          className="topbar-search-pill"
+          onClick={onOpenCommandPalette}
+          title="Open Quick Command Palette (Ctrl/Cmd + K)"
         >
-          <Search size={13} />
-          <span>Quick Find</span>
-          <kbd
-            style={{
-              backgroundColor: '#fff',
-              border: '1px solid var(--slate-300)',
-              borderRadius: '4px',
-              padding: '1px 5px',
-              fontSize: '0.65rem',
-              fontWeight: 700,
-              color: 'var(--slate-600)',
-              boxShadow: '0 1px 1px rgba(0,0,0,0.05)',
-            }}
-          >
-            ⌘K
-          </kbd>
-        </div>
+          <Search size={13} color="var(--primary-500)" />
+          <span>Search or jump…</span>
+          <kbd className="topbar-kbd">⌘K</kbd>
+        </button>
 
         {/* Date Capsule */}
-        <div className="topbar-capsule" title="Official Academic System Date">
-          <Calendar size={13} color="#6366f1" />
+        <div className="topbar-capsule hide-mobile" title="Academic System Date">
+          <Calendar size={13} color="var(--primary-500)" />
           <span>{todayDateFormatted}</span>
         </div>
 
         {/* Threshold Policy Capsule */}
         <div
-          className="topbar-capsule"
+          className="topbar-capsule hide-mobile tabular-nums"
           style={{
-            backgroundColor: '#fffbeb',
-            borderColor: '#fde68a',
-            color: '#b45309',
+            background: 'var(--status-e-bg)',
+            borderColor: 'var(--status-e-border)',
+            color: 'var(--status-e-text)',
           }}
-          title="Campus Attendance Warning Floor"
+          title="Minimum Attendance Policy Floor"
         >
           <ShieldAlert size={13} />
           <span>Floor: {currentThreshold}%</span>
         </div>
 
-        {/* Notifications Button */}
+        {/* Theme Switcher */}
         <button
           type="button"
+          className="topbar-icon-btn"
+          onClick={() => dispatch(toggleTheme())}
+          title={theme === 'light' ? 'Switch to Obsidian Dark Glass' : 'Switch to Porcelain Light Glass'}
+          aria-label="Toggle color theme"
+        >
+          {theme === 'light' ? <Moon size={15} /> : <Sun size={15} />}
+        </button>
+
+        {/* Compliance Alerts Button */}
+        <button
+          type="button"
+          className="topbar-icon-btn"
           onClick={() => navigate('/reports')}
-          style={{
-            position: 'relative',
-            background: 'var(--slate-50)',
-            border: '1px solid var(--slate-200)',
-            borderRadius: '50%',
-            width: '32px',
-            height: '32px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            color: 'var(--slate-600)',
-            cursor: 'pointer',
-            transition: 'all 0.15s ease',
-          }}
           title={
             lowStudents.length > 0
               ? `${lowStudents.length} students below ${currentThreshold}% attendance`
@@ -147,22 +126,23 @@ export const Topbar = ({ onToggleSidebar }) => {
           <Bell size={15} />
           {lowStudents.length > 0 && (
             <span
+              className="tabular-nums"
               style={{
                 position: 'absolute',
-                top: '-2px',
-                right: '-2px',
-                width: '15px',
-                height: '15px',
-                backgroundColor: '#ef4444',
+                top: '-3px',
+                right: '-3px',
+                minWidth: '16px',
+                height: '16px',
+                padding: '0 4px',
+                backgroundColor: 'var(--status-a-solid)',
                 color: '#fff',
                 fontSize: '0.62rem',
                 fontWeight: 800,
-                borderRadius: '50%',
+                borderRadius: '9999px',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                border: '2px solid #fff',
-                boxShadow: '0 1px 3px rgba(0,0,0,0.15)',
+                border: '2px solid var(--canvas-bg)',
               }}
             >
               {lowStudents.length}
@@ -170,8 +150,8 @@ export const Topbar = ({ onToggleSidebar }) => {
           )}
         </button>
 
-        {/* User Profile Badge: Anubhav Samanta */}
-        <div className="topbar-user-badge" title="Logged in as Anubhav Samanta (Dean of Academics)">
+        {/* User Profile Badge */}
+        <div className="topbar-user-badge" title="Anubhav Samanta — Dean of Academics">
           {profileSrcIndex >= 0 ? (
             <img
               src={profileSources[profileSrcIndex]}
@@ -189,11 +169,11 @@ export const Topbar = ({ onToggleSidebar }) => {
           ) : (
             <div className="topbar-user-avatar">AS</div>
           )}
-          <div style={{ lineHeight: 1.15, paddingRight: '0.25rem' }}>
-            <div style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--slate-800)' }}>
+          <div className="topbar-user-meta" style={{ lineHeight: 1.15, paddingRight: '0.2rem' }}>
+            <div style={{ fontSize: '0.77rem', fontWeight: 700, color: 'var(--text-primary)' }}>
               Anubhav Samanta
             </div>
-            <div style={{ fontSize: '0.65rem', color: 'var(--slate-500)', fontWeight: 600 }}>
+            <div style={{ fontSize: '0.64rem', color: 'var(--text-muted)', fontWeight: 600 }}>
               Dean of Academics
             </div>
           </div>
