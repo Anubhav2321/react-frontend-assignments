@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   BookPlus,
   Search,
@@ -8,6 +9,8 @@ import {
   BookOpen,
   User,
   GraduationCap,
+  CalendarCheck,
+  Users,
 } from 'lucide-react';
 import { useAppDispatch, useAppSelector } from '../app/hooks';
 import {
@@ -21,16 +24,27 @@ import {
   setSubjectSemesterFilter,
   resetSubjectFilters,
   selectSubjectFilters,
+  setAttendanceSubjectId,
+  setAttendanceSemester,
+  setAttendanceSection,
 } from '../features/filters/filtersSlice';
+import { selectAllStudents } from '../features/students/studentsSlice';
+import { selectAllAttendanceRecords } from '../features/attendance/attendanceSlice';
+import { selectAttendanceThreshold } from '../features/preferences/preferencesSlice';
 import SubjectFormModal from '../components/subjects/SubjectFormModal';
 import ConfirmationDialog from '../components/common/ConfirmationDialog';
 import ToastNotification from '../components/common/ToastNotification';
 import EmptyState from '../components/common/EmptyState';
 import { DEPARTMENTS, SEMESTERS } from '../data/seedData';
+import { calculateAttendanceStats, formatPercentage } from '../utils/attendanceCalculations';
 
 export const SubjectsPage = () => {
   const dispatch = useAppDispatch();
+  const navigate = useNavigate();
   const allSubjects = useAppSelector(selectAllSubjects);
+  const allStudents = useAppSelector(selectAllStudents);
+  const allRecords = useAppSelector(selectAllAttendanceRecords);
+  const threshold = useAppSelector(selectAttendanceThreshold);
   const filters = useAppSelector(selectSubjectFilters);
   const statusMessage = useAppSelector((state) => state.subjects.statusMessage);
   const errorMessage = useAppSelector((state) => state.subjects.error);
@@ -39,13 +53,33 @@ export const SubjectsPage = () => {
   const [subjectToEdit, setSubjectToEdit] = useState(null);
   const [deleteSubjectTarget, setDeleteSubjectTarget] = useState(null);
 
-  // Filter subjects
+  const subjectMetricsMap = useMemo(() => {
+    const map = new Map();
+    for (const sub of allSubjects) {
+      const recs = allRecords.filter((r) => r.subjectId === sub.id);
+      const enrolled = allStudents.filter(
+        (s) =>
+          s.status !== 'inactive' &&
+          Number(s.semester) === Number(sub.semester) &&
+          (!Array.isArray(s.subjectIds) || s.subjectIds.length === 0 || s.subjectIds.includes(sub.id))
+      );
+      const uniqueDates = new Set(recs.map((r) => `${r.date}_${r.section}`));
+      map.set(sub.id, {
+        stats: calculateAttendanceStats(recs),
+        enrolledCount: enrolled.length,
+        sessionsCount: uniqueDates.size,
+      });
+    }
+    return map;
+  }, [allSubjects, allStudents, allRecords]);
+
   const filteredSubjects = allSubjects.filter((subject) => {
     if (filters.searchQuery) {
       const q = filters.searchQuery.toLowerCase();
       const codeMatches = subject.subjectCode.toLowerCase().includes(q);
       const nameMatches = subject.subjectName.toLowerCase().includes(q);
-      if (!codeMatches && !nameMatches) return false;
+      const instMatches = (subject.instructor || '').toLowerCase().includes(q);
+      if (!codeMatches && !nameMatches && !instMatches) return false;
     }
     if (filters.department !== 'All' && subject.department !== filters.department) {
       return false;
@@ -73,15 +107,25 @@ export const SubjectsPage = () => {
     }
   };
 
+  const handleJumpToAttendance = (sub) => {
+    dispatch(setAttendanceSubjectId(sub.id));
+    dispatch(setAttendanceSemester(Number(sub.semester)));
+    if (sub.sections && sub.sections.length > 0) {
+      dispatch(setAttendanceSection(sub.sections[0]));
+    }
+    navigate('/attendance');
+  };
+
   return (
     <div>
       <div className="page-header-row">
         <div>
-          <h2 style={{ fontSize: '1.4rem', fontWeight: 800, color: 'var(--slate-900)' }}>
-            Course Offerings & Subjects
-          </h2>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+            <h2 className="page-heading">Course Offerings & Subjects</h2>
+            <span className="badge badge-accent tabular-nums">{filteredSubjects.length} Courses</span>
+          </div>
           <p className="page-subtitle">
-            Configure academic courses, departmental affiliations, instructors, and credit allocations.
+            Configure curriculum catalog, faculty assignments, credits, and monitor course-level attendance health.
           </p>
         </div>
         <button className="btn btn-primary" onClick={handleOpenAdd} id="btn-add-subject">
@@ -112,7 +156,7 @@ export const SubjectsPage = () => {
           <input
             type="text"
             className="input-text"
-            placeholder="Search by course code or title..."
+            placeholder="Search by course code, title, or instructor..."
             value={filters.searchQuery}
             onChange={(e) => dispatch(setSubjectSearchQuery(e.target.value))}
           />
@@ -177,134 +221,150 @@ export const SubjectsPage = () => {
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))',
-            gap: '1.25rem',
+            gridTemplateColumns: 'repeat(auto-fill, minmax(330px, 1fr))',
+            gap: '1.15rem',
             marginBottom: '2rem',
           }}
         >
-          {filteredSubjects.map((sub) => (
-            <div
-              key={sub.id}
-              style={{
-                backgroundColor: '#ffffff',
-                border: '1px solid var(--slate-200)',
-                borderRadius: 'var(--radius-lg)',
-                padding: '1.25rem',
-                boxShadow: 'var(--shadow-sm)',
-                display: 'flex',
-                flexDirection: 'column',
-                justifyContent: 'space-between',
-                transition: 'transform 0.15s ease, box-shadow 0.15s ease',
-              }}
-            >
-              <div>
+          {filteredSubjects.map((sub) => {
+            const metrics = subjectMetricsMap.get(sub.id);
+            const pct = metrics?.stats?.percentage ?? null;
+            const isLow = pct !== null && pct < threshold;
+
+            return (
+              <div
+                key={sub.id}
+                className="table-card"
+                style={{
+                  padding: '1.25rem',
+                  marginBottom: 0,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'space-between',
+                }}
+              >
+                <div>
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      marginBottom: '0.65rem',
+                    }}
+                  >
+                    <span className="code-chip" style={{ fontSize: '0.88rem', fontWeight: 700 }}>
+                      {sub.subjectCode}
+                    </span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                      {pct !== null && (
+                        <span className={`badge tabular-nums ${isLow ? 'badge-danger' : 'badge-present'}`}>
+                          {formatPercentage(pct)}
+                        </span>
+                      )}
+                      <span className="badge badge-neutral tabular-nums">
+                        {sub.credits ? `${sub.credits} Credits` : '3 Credits'}
+                      </span>
+                    </div>
+                  </div>
+
+                  <h3
+                    style={{
+                      fontSize: '1.04rem',
+                      fontWeight: 800,
+                      color: 'var(--text-primary)',
+                      marginBottom: '0.35rem',
+                    }}
+                  >
+                    {sub.subjectName}
+                  </h3>
+
+                  <p
+                    style={{
+                      fontSize: '0.81rem',
+                      color: 'var(--text-muted)',
+                      marginBottom: '0.9rem',
+                    }}
+                  >
+                    {sub.department} • Semester {sub.semester}
+                  </p>
+
+                  <div
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '0.4rem',
+                      padding: '0.78rem',
+                      backgroundColor: 'var(--glass-surface-recessed)',
+                      borderRadius: '12px',
+                      border: '1px solid var(--glass-hairline)',
+                      fontSize: '0.8rem',
+                      color: 'var(--text-secondary)',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                      <User size={13} color="var(--primary-500)" />
+                      <span>
+                        Instructor: <strong style={{ color: 'var(--text-primary)' }}>{sub.instructor || 'TBD'}</strong>
+                      </span>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                      <GraduationCap size={13} color="var(--primary-500)" />
+                      <span>
+                        Sections:{' '}
+                        <strong style={{ color: 'var(--text-primary)' }}>
+                          {sub.sections && sub.sections.length > 0 ? sub.sections.join(', ') : 'All'}
+                        </strong>
+                      </span>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }} className="tabular-nums">
+                      <Users size={13} color="var(--primary-500)" />
+                      <span>
+                        Cohort: <strong style={{ color: 'var(--text-primary)' }}>{metrics?.enrolledCount || 0} students</strong> • {metrics?.sessionsCount || 0} sessions logged
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
                 <div
                   style={{
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
-                    marginBottom: '0.65rem',
+                    gap: '0.5rem',
+                    marginTop: '1.1rem',
+                    paddingTop: '0.85rem',
+                    borderTop: '1px solid var(--glass-hairline)',
                   }}
                 >
-                  <span
-                    style={{
-                      fontFamily: 'var(--font-mono)',
-                      fontWeight: 800,
-                      color: 'var(--primary-700)',
-                      fontSize: '1rem',
-                      backgroundColor: 'var(--primary-50)',
-                      padding: '0.2rem 0.5rem',
-                      borderRadius: 'var(--radius-sm)',
-                      border: '1px solid var(--primary-200)',
-                    }}
+                  <button
+                    className="btn btn-primary btn-sm"
+                    onClick={() => handleJumpToAttendance(sub)}
                   >
-                    {sub.subjectCode}
-                  </span>
-                  <span className="badge badge-neutral">
-                    {sub.credits ? `${sub.credits} Credits` : '3 Credits'}
-                  </span>
-                </div>
+                    <CalendarCheck size={13} />
+                    <span>Take Roll Call</span>
+                  </button>
 
-                <h3
-                  style={{
-                    fontSize: '1.05rem',
-                    fontWeight: 700,
-                    color: 'var(--slate-900)',
-                    marginBottom: '0.45rem',
-                  }}
-                >
-                  {sub.subjectName}
-                </h3>
-
-                <p
-                  style={{
-                    fontSize: '0.82rem',
-                    color: 'var(--slate-500)',
-                    marginBottom: '0.85rem',
-                  }}
-                >
-                  {sub.department} • Semester {sub.semester}
-                </p>
-
-                <div
-                  style={{
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '0.35rem',
-                    padding: '0.75rem',
-                    backgroundColor: 'var(--slate-50)',
-                    borderRadius: 'var(--radius-md)',
-                    fontSize: '0.8rem',
-                    color: 'var(--slate-600)',
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                    <User size={13} />
-                    <span>
-                      Instructor: <strong>{sub.instructor || 'TBD'}</strong>
-                    </span>
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                    <GraduationCap size={13} />
-                    <span>
-                      Sections:{' '}
-                      {sub.sections && sub.sections.length > 0
-                        ? sub.sections.join(', ')
-                        : 'All'}
-                    </span>
+                  <div style={{ display: 'flex', gap: '0.4rem' }}>
+                    <button
+                      className="btn btn-secondary btn-sm"
+                      onClick={() => handleOpenEdit(sub)}
+                    >
+                      <Edit2 size={13} />
+                      <span>Edit</span>
+                    </button>
+                    <button
+                      className="btn btn-secondary btn-sm"
+                      onClick={() => setDeleteSubjectTarget(sub)}
+                      style={{ color: 'var(--status-a-text)' }}
+                    >
+                      <Trash2 size={13} />
+                      <span>Delete</span>
+                    </button>
                   </div>
                 </div>
               </div>
-
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'flex-end',
-                  gap: '0.5rem',
-                  marginTop: '1.15rem',
-                  paddingTop: '0.85rem',
-                  borderTop: '1px solid var(--slate-100)',
-                }}
-              >
-                <button
-                  className="btn btn-secondary btn-sm"
-                  onClick={() => handleOpenEdit(sub)}
-                >
-                  <Edit2 size={13} />
-                  <span>Edit</span>
-                </button>
-                <button
-                  className="btn btn-secondary btn-sm"
-                  onClick={() => setDeleteSubjectTarget(sub)}
-                  style={{ color: '#dc2626' }}
-                >
-                  <Trash2 size={13} />
-                  <span>Delete</span>
-                </button>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
@@ -330,4 +390,3 @@ export const SubjectsPage = () => {
 };
 
 export default SubjectsPage;
-
