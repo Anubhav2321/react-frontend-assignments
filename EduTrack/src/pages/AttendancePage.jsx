@@ -1,15 +1,13 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { useOutletContext } from 'react-router-dom';
 import {
-  Calendar,
-  BookOpen,
   CheckCheck,
   RotateCcw,
   Save,
-  AlertCircle,
-  CheckCircle2,
   Users,
-  GraduationCap,
-  Sparkles,
+  Search,
+  Keyboard,
+  CheckCircle2,
 } from 'lucide-react';
 import { useAppDispatch, useAppSelector } from '../app/hooks';
 import {
@@ -19,11 +17,11 @@ import {
   setAttendanceSection,
   selectAttendanceSessionFilters,
 } from '../features/filters/filtersSlice';
-import { selectAllSubjects } from '../../src/features/subjects/subjectsSlice';
+import { selectAllSubjects } from '../features/subjects/subjectsSlice';
 import { selectEligibleSessionStudents } from '../selectors/studentSelectors';
 import {
   selectActiveSessionRecordMap,
-  selectActiveSessionStats,
+  selectStudentAttendanceStatsMap,
 } from '../selectors/attendanceSelectors';
 import {
   saveAttendanceSessionThunk,
@@ -32,13 +30,12 @@ import {
   selectAttendanceSuccess,
   selectAttendanceError,
 } from '../features/attendance/attendanceSlice';
-import { ATTENDANCE_STATUS, STATUS_CONFIG } from '../utils/attendanceCalculations';
+import { ATTENDANCE_STATUS, STATUS_CONFIG, formatPercentage } from '../utils/attendanceCalculations';
 import ToastNotification from '../components/common/ToastNotification';
 import ConfirmationDialog from '../components/common/ConfirmationDialog';
 import EmptyState from '../components/common/EmptyState';
 import { SEMESTERS, SECTIONS } from '../data/seedData';
 
-// Helper to extract initials
 const getInitials = (name = '') => {
   const parts = name.trim().split(' ');
   if (parts.length >= 2) {
@@ -49,20 +46,23 @@ const getInitials = (name = '') => {
 
 export const AttendancePage = () => {
   const dispatch = useAppDispatch();
+  const outlet = useOutletContext() || {};
   const sessionFilters = useAppSelector(selectAttendanceSessionFilters);
   const subjects = useAppSelector(selectAllSubjects);
   const eligibleStudents = useAppSelector(selectEligibleSessionStudents);
   const existingRecordMap = useAppSelector(selectActiveSessionRecordMap);
-  const sessionStats = useAppSelector(selectActiveSessionStats);
+  const studentStatsMap = useAppSelector(selectStudentAttendanceStatsMap);
 
   const isSaving = useAppSelector(selectAttendanceSaving);
   const successMessage = useAppSelector(selectAttendanceSuccess);
   const errorMessage = useAppSelector(selectAttendanceError);
 
-  // Local draft state for attendance session marks
-  // studentId -> status ('P', 'A', 'PL', 'E')
   const [draftMarks, setDraftMarks] = useState({});
   const [markAllConfirmOpen, setMarkAllConfirmOpen] = useState(false);
+  const [rosterSearch, setRosterSearch] = useState('');
+  const [statusViewFilter, setStatusViewFilter] = useState('ALL');
+  const [focusedIndex, setFocusedIndex] = useState(0);
+  const [keyboardRollCall, setKeyboardRollCall] = useState(false);
 
   // Sync draft marks whenever session filters change or existing records are loaded
   useEffect(() => {
@@ -74,6 +74,7 @@ export const AttendancePage = () => {
       }
     }
     setDraftMarks(marks);
+    setFocusedIndex(0);
   }, [
     sessionFilters.date,
     sessionFilters.subjectId,
@@ -85,12 +86,76 @@ export const AttendancePage = () => {
 
   const selectedSubject = subjects.find((s) => s.id === sessionFilters.subjectId);
 
+  const hasUnsavedChanges = useMemo(() => {
+    for (const student of eligibleStudents) {
+      const existing = existingRecordMap.get(student.id)?.status;
+      const draft = draftMarks[student.id];
+      if (existing !== draft) return true;
+    }
+    return false;
+  }, [eligibleStudents, existingRecordMap, draftMarks]);
+
+  const visibleStudents = useMemo(() => {
+    return eligibleStudents.filter((student) => {
+      if (rosterSearch.trim()) {
+        const q = rosterSearch.toLowerCase();
+        if (
+          !student.name.toLowerCase().includes(q) &&
+          !student.studentId.toLowerCase().includes(q)
+        ) {
+          return false;
+        }
+      }
+      const mark = draftMarks[student.id];
+      if (statusViewFilter === 'UNMARKED') return !mark;
+      if (statusViewFilter === 'P') return mark === 'P';
+      if (statusViewFilter === 'A') return mark === 'A';
+      return true;
+    });
+  }, [eligibleStudents, rosterSearch, statusViewFilter, draftMarks]);
+
   const handleStatusSelect = (studentId, status) => {
     setDraftMarks((prev) => ({
       ...prev,
       [studentId]: status,
     }));
   };
+
+  // Keyboard roll-call navigation (P / A / L / E + ArrowUp / ArrowDown)
+  useEffect(() => {
+    if (!keyboardRollCall || visibleStudents.length === 0) return;
+
+    const handleKey = (e) => {
+      const tag = document.activeElement?.tagName;
+      if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+
+      const key = e.key.toLowerCase();
+      const targetStudent = visibleStudents[focusedIndex];
+
+      if (key === 'arrowdown') {
+        e.preventDefault();
+        setFocusedIndex((i) => Math.min(visibleStudents.length - 1, i + 1));
+      } else if (key === 'arrowup') {
+        e.preventDefault();
+        setFocusedIndex((i) => Math.max(0, i - 1));
+      } else if (targetStudent) {
+        let nextStatus = null;
+        if (key === 'p' || key === '1') nextStatus = ATTENDANCE_STATUS.PRESENT;
+        else if (key === 'a' || key === '2') nextStatus = ATTENDANCE_STATUS.ABSENT;
+        else if (key === 'l' || key === '3') nextStatus = ATTENDANCE_STATUS.INTERNSHIP_PLACED;
+        else if (key === 'e' || key === '4') nextStatus = ATTENDANCE_STATUS.OFFICIAL_ENGAGEMENT;
+
+        if (nextStatus) {
+          e.preventDefault();
+          handleStatusSelect(targetStudent.id, nextStatus);
+          setFocusedIndex((i) => Math.min(visibleStudents.length - 1, i + 1));
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [keyboardRollCall, visibleStudents, focusedIndex]);
 
   const handleMarkAllPresent = () => {
     const newMarks = { ...draftMarks };
@@ -99,6 +164,27 @@ export const AttendancePage = () => {
     }
     setDraftMarks(newMarks);
     setMarkAllConfirmOpen(false);
+  };
+
+  const handleMarkUnmarkedPresent = () => {
+    const newMarks = { ...draftMarks };
+    for (const student of eligibleStudents) {
+      if (!newMarks[student.id]) {
+        newMarks[student.id] = ATTENDANCE_STATUS.PRESENT;
+      }
+    }
+    setDraftMarks(newMarks);
+  };
+
+  const handleDiscardChanges = () => {
+    const marks = {};
+    for (const student of eligibleStudents) {
+      const record = existingRecordMap.get(student.id);
+      if (record && record.status) {
+        marks[student.id] = record.status;
+      }
+    }
+    setDraftMarks(marks);
   };
 
   const handleSaveAttendance = async () => {
@@ -122,7 +208,6 @@ export const AttendancePage = () => {
     );
   };
 
-  // Calculate live draft statistics
   let draftPresent = 0;
   let draftAbsent = 0;
   let draftPL = 0;
@@ -151,21 +236,59 @@ export const AttendancePage = () => {
       {/* Page Title & Save Action */}
       <div className="page-header-row">
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-            <h2 style={{ fontSize: '1.45rem', fontWeight: 800, color: 'var(--slate-900)' }}>
-              Class Attendance Tracker
-            </h2>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
+            <h2 className="page-heading">Class Attendance Tracker</h2>
             {selectedSubject && (
-              <span className="badge badge-neutral" style={{ fontSize: '0.75rem', fontWeight: 700 }}>
+              <span className="badge badge-accent tabular-nums">
                 {selectedSubject.subjectCode} • Sem {sessionFilters.semester}-{sessionFilters.section}
+              </span>
+            )}
+            {hasUnsavedChanges && (
+              <span className="badge badge-engagement">
+                Unsaved Draft
               </span>
             )}
           </div>
           <p className="page-subtitle">
-            Record, verify, and persist daily student lecture participation with instant calculations.
+            Record, verify, and persist lecture participation with live ratio calculations.
           </p>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            className={`btn btn-sm ${keyboardRollCall ? 'btn-primary' : 'btn-secondary'}`}
+            onClick={() => setKeyboardRollCall((prev) => !prev)}
+            title="Toggle fast keyboard roll call (P/A/L/E keys + Up/Down)"
+          >
+            <Keyboard size={15} />
+            <span>{keyboardRollCall ? 'Roll Call Keys: On' : 'Keyboard Roll Call'}</span>
+          </button>
+
+          {draftUnmarked > 0 && markedCount > 0 && (
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={handleMarkUnmarkedPresent}
+              disabled={isSaving}
+            >
+              <CheckCircle2 size={15} color="var(--status-p-solid)" />
+              <span>Mark Remaining ({draftUnmarked}) P</span>
+            </button>
+          )}
+
+          {hasUnsavedChanges && (
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={handleDiscardChanges}
+              disabled={isSaving}
+            >
+              <RotateCcw size={14} />
+              <span>Revert</span>
+            </button>
+          )}
+
           <button
             type="button"
             className="btn btn-secondary"
@@ -173,9 +296,10 @@ export const AttendancePage = () => {
             disabled={eligibleStudents.length === 0 || isSaving}
             id="btn-mark-all-present"
           >
-            <CheckCheck size={16} color="var(--primary-600)" />
+            <CheckCheck size={16} color="var(--primary-500)" />
             <span>Mark All Present</span>
           </button>
+
           <button
             type="button"
             className="btn btn-primary"
@@ -184,7 +308,7 @@ export const AttendancePage = () => {
             id="btn-save-attendance"
           >
             <Save size={16} />
-            <span>{isSaving ? 'Persisting Records...' : 'Save Attendance Session'}</span>
+            <span>{isSaving ? 'Saving...' : 'Save Attendance Session'}</span>
           </button>
         </div>
       </div>
@@ -206,9 +330,9 @@ export const AttendancePage = () => {
       )}
 
       {/* Session Filter Bar */}
-      <div className="filter-bar" style={{ backgroundColor: '#ffffff', border: '1px solid var(--slate-200)' }}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', minWidth: '160px' }}>
-          <label style={{ fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--slate-500)', letterSpacing: '0.04em' }}>
+      <div className="filter-bar" style={{ padding: '0.95rem 1.15rem' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem', minWidth: '160px' }}>
+          <label style={{ fontSize: '0.7rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-muted)', letterSpacing: '0.05em' }}>
             Lecture Date
           </label>
           <input
@@ -220,9 +344,9 @@ export const AttendancePage = () => {
           />
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', flex: 1, minWidth: '240px' }}>
-          <label style={{ fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--slate-500)', letterSpacing: '0.04em' }}>
-            Academic Course Offering
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem', flex: 1, minWidth: '240px' }}>
+          <label style={{ fontSize: '0.7rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-muted)', letterSpacing: '0.05em' }}>
+            Course Offering
           </label>
           <select
             className="select-control"
@@ -238,8 +362,8 @@ export const AttendancePage = () => {
           </select>
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', minWidth: '130px' }}>
-          <label style={{ fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--slate-500)', letterSpacing: '0.04em' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem', minWidth: '130px' }}>
+          <label style={{ fontSize: '0.7rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-muted)', letterSpacing: '0.05em' }}>
             Semester
           </label>
           <select
@@ -255,8 +379,8 @@ export const AttendancePage = () => {
           </select>
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', minWidth: '110px' }}>
-          <label style={{ fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--slate-500)', letterSpacing: '0.04em' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem', minWidth: '115px' }}>
+          <label style={{ fontSize: '0.7rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-muted)', letterSpacing: '0.05em' }}>
             Section
           </label>
           <select
@@ -273,93 +397,151 @@ export const AttendancePage = () => {
         </div>
       </div>
 
-      {/* Progress & Session Completion Bar */}
+      {/* Session Completion Progress Capsule */}
       {eligibleStudents.length > 0 && (
-        <div
-          style={{
-            backgroundColor: '#ffffff',
-            border: '1px solid rgba(226, 232, 240, 0.9)',
-            borderRadius: 'var(--radius-lg)',
-            padding: '0.85rem 1.25rem',
-            marginBottom: '1.25rem',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            boxShadow: 'var(--shadow-sm)',
-            flexWrap: 'wrap',
-            gap: '0.75rem',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-            <Sparkles size={16} color="var(--primary-600)" />
-            <span style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--slate-700)' }}>
-              Roster Completion: {markedCount} of {eligibleStudents.length} students marked ({completionPct}%)
+        <div className="ios-progress-container">
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
+            <span className="tabular-nums" style={{ fontSize: '0.84rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+              Roster Completion:{' '}
+              <span style={{ color: 'var(--primary-600)' }}>{markedCount}</span> of {eligibleStudents.length} students ({completionPct}%)
             </span>
+            {keyboardRollCall && (
+              <span className="badge badge-accent" style={{ fontSize: '0.7rem' }}>
+                Keys: P (Present) • A (Absent) • L (PL) • E (Eng) • ↑↓ Row
+              </span>
+            )}
           </div>
 
-          <div style={{ width: '220px', height: '8px', backgroundColor: 'var(--slate-200)', borderRadius: '9999px', overflow: 'hidden' }}>
+          <div className="ios-progress-pill-track">
             <div
+              className="ios-progress-pill-fill"
               style={{
                 width: `${completionPct}%`,
-                height: '100%',
-                background: completionPct === 100
-                  ? 'linear-gradient(90deg, #10b981, #059669)'
-                  : 'linear-gradient(90deg, #6366f1, #4f46e5)',
-                transition: 'width 0.3s ease',
+                background:
+                  completionPct === 100
+                    ? 'linear-gradient(90deg, #10b981, #059669)'
+                    : 'linear-gradient(90deg, var(--primary-400), var(--primary-600))',
               }}
             />
           </div>
         </div>
       )}
 
-      {/* Live Session Metrics Summary Ribbon */}
+      {/* Live Session Metrics Summary Strip */}
       <div
         style={{
           display: 'grid',
           gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))',
           gap: '0.75rem',
-          marginBottom: '1.25rem',
+          marginBottom: '1.15rem',
         }}
       >
-        <div style={{ backgroundColor: '#fff', padding: '0.65rem 0.85rem', borderRadius: '10px', border: '1px solid var(--slate-200)', borderTop: '3px solid var(--slate-400)' }}>
-          <span style={{ fontSize: '0.68rem', color: 'var(--slate-500)', fontWeight: 700, textTransform: 'uppercase' }}>Eligible</span>
-          <div style={{ fontSize: '1.3rem', fontWeight: 800, color: 'var(--slate-900)' }}>{eligibleStudents.length}</div>
+        <div className="ios-glass-widget">
+          <span className="ios-widget-label">Eligible</span>
+          <div className="ios-widget-value">{eligibleStudents.length}</div>
         </div>
 
-        <div style={{ backgroundColor: '#fff', padding: '0.65rem 0.85rem', borderRadius: '10px', border: '1px solid var(--status-p-border)', borderTop: '3px solid var(--status-p-solid)' }}>
-          <span style={{ fontSize: '0.68rem', color: 'var(--status-p-text)', fontWeight: 700, textTransform: 'uppercase' }}>Present (P)</span>
-          <div style={{ fontSize: '1.3rem', fontWeight: 800, color: 'var(--status-p-text)' }}>{draftPresent}</div>
+        <div className="ios-glass-widget">
+          <span className="ios-widget-label" style={{ color: 'var(--status-p-text)' }}>
+            <span className="status-dot" style={{ backgroundColor: 'var(--status-p-solid)' }} />
+            Present (P)
+          </span>
+          <div className="ios-widget-value" style={{ color: 'var(--status-p-text)' }}>{draftPresent}</div>
         </div>
 
-        <div style={{ backgroundColor: '#fff', padding: '0.65rem 0.85rem', borderRadius: '10px', border: '1px solid var(--status-a-border)', borderTop: '3px solid var(--status-a-solid)' }}>
-          <span style={{ fontSize: '0.68rem', color: 'var(--status-a-text)', fontWeight: 700, textTransform: 'uppercase' }}>Absent (A)</span>
-          <div style={{ fontSize: '1.3rem', fontWeight: 800, color: 'var(--status-a-text)' }}>{draftAbsent}</div>
+        <div className="ios-glass-widget">
+          <span className="ios-widget-label" style={{ color: 'var(--status-a-text)' }}>
+            <span className="status-dot" style={{ backgroundColor: 'var(--status-a-solid)' }} />
+            Absent (A)
+          </span>
+          <div className="ios-widget-value" style={{ color: 'var(--status-a-text)' }}>{draftAbsent}</div>
         </div>
 
-        <div style={{ backgroundColor: '#fff', padding: '0.65rem 0.85rem', borderRadius: '10px', border: '1px solid var(--status-pl-border)', borderTop: '3px solid var(--status-pl-solid)' }}>
-          <span style={{ fontSize: '0.68rem', color: 'var(--status-pl-text)', fontWeight: 700, textTransform: 'uppercase' }}>Placement (PL)</span>
-          <div style={{ fontSize: '1.3rem', fontWeight: 800, color: 'var(--status-pl-text)' }}>{draftPL}</div>
+        <div className="ios-glass-widget">
+          <span className="ios-widget-label" style={{ color: 'var(--status-pl-text)' }}>
+            <span className="status-dot" style={{ backgroundColor: 'var(--status-pl-solid)' }} />
+            Placement (PL)
+          </span>
+          <div className="ios-widget-value" style={{ color: 'var(--status-pl-text)' }}>{draftPL}</div>
         </div>
 
-        <div style={{ backgroundColor: '#fff', padding: '0.65rem 0.85rem', borderRadius: '10px', border: '1px solid var(--status-e-border)', borderTop: '3px solid var(--status-e-solid)' }}>
-          <span style={{ fontSize: '0.68rem', color: 'var(--status-e-text)', fontWeight: 700, textTransform: 'uppercase' }}>Official Eng (E)</span>
-          <div style={{ fontSize: '1.3rem', fontWeight: 800, color: 'var(--status-e-text)' }}>{draftE}</div>
+        <div className="ios-glass-widget">
+          <span className="ios-widget-label" style={{ color: 'var(--status-e-text)' }}>
+            <span className="status-dot" style={{ backgroundColor: 'var(--status-e-solid)' }} />
+            Official Eng (E)
+          </span>
+          <div className="ios-widget-value" style={{ color: 'var(--status-e-text)' }}>{draftE}</div>
         </div>
 
-        <div style={{ backgroundColor: '#fff', padding: '0.65rem 0.85rem', borderRadius: '10px', border: '1px solid var(--slate-200)', borderTop: '3px solid #d97706' }}>
-          <span style={{ fontSize: '0.68rem', color: 'var(--slate-500)', fontWeight: 700, textTransform: 'uppercase' }}>Unmarked</span>
-          <div style={{ fontSize: '1.3rem', fontWeight: 800, color: draftUnmarked > 0 ? '#d97706' : 'var(--slate-400)' }}>
+        <div className="ios-glass-widget">
+          <span className="ios-widget-label">Unmarked</span>
+          <div
+            className="ios-widget-value"
+            style={{ color: draftUnmarked > 0 ? 'var(--status-e-text)' : 'var(--text-muted)' }}
+          >
             {draftUnmarked}
           </div>
         </div>
 
-        <div style={{ backgroundColor: '#fff', padding: '0.65rem 0.85rem', borderRadius: '10px', border: '1px solid var(--primary-200)', borderTop: '3px solid var(--primary-600)' }}>
-          <span style={{ fontSize: '0.68rem', color: 'var(--primary-700)', fontWeight: 700, textTransform: 'uppercase' }}>Session %</span>
-          <div style={{ fontSize: '1.3rem', fontWeight: 800, color: 'var(--primary-700)' }}>
+        <div className="ios-glass-widget">
+          <span className="ios-widget-label" style={{ color: 'var(--primary-600)' }}>
+            <span className="status-dot" style={{ backgroundColor: 'var(--primary-500)' }} />
+            Session %
+          </span>
+          <div className="ios-widget-value" style={{ color: 'var(--primary-600)' }}>
             {draftPercentage !== 'N/A' ? `${draftPercentage}%` : 'N/A'}
           </div>
         </div>
       </div>
+
+      {/* Roster Quick Filter Toolbar */}
+      {eligibleStudents.length > 0 && (
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '0.75rem',
+            marginBottom: '0.85rem',
+            flexWrap: 'wrap',
+          }}
+        >
+          <div className="search-input-wrapper" style={{ maxWidth: '300px' }}>
+            <Search size={15} className="search-icon" />
+            <input
+              type="text"
+              className="input-text"
+              placeholder="Filter current class roster..."
+              value={rosterSearch}
+              onChange={(e) => {
+                setRosterSearch(e.target.value);
+                setFocusedIndex(0);
+              }}
+            />
+          </div>
+
+          <div className="ios-segmented-control">
+            {[
+              { id: 'ALL', label: `All (${eligibleStudents.length})` },
+              { id: 'UNMARKED', label: `Unmarked (${draftUnmarked})` },
+              { id: 'P', label: `Present (${draftPresent})` },
+              { id: 'A', label: `Absent (${draftAbsent})` },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                className={`ios-segmented-item ${statusViewFilter === tab.id ? 'active' : ''}`}
+                onClick={() => {
+                  setStatusViewFilter(tab.id);
+                  setFocusedIndex(0);
+                }}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Attendance Marking Table */}
       <div className="table-card">
@@ -369,54 +551,113 @@ export const AttendancePage = () => {
             title="No eligible students found for this class session"
             description={`No active students are registered for Semester ${sessionFilters.semester}, Section ${sessionFilters.section} in the selected course.`}
           />
+        ) : visibleStudents.length === 0 ? (
+          <EmptyState
+            icon={Users}
+            title="No students match the active roster filter"
+            description="Switch back to 'All' or clear the search input to view the full class roster."
+            action={
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => {
+                  setRosterSearch('');
+                  setStatusViewFilter('ALL');
+                }}
+              >
+                Show All Students
+              </button>
+            }
+          />
         ) : (
           <div className="table-responsive">
             <table className="data-table">
               <thead>
                 <tr>
-                  <th style={{ width: '70px' }}>#</th>
+                  <th style={{ width: '60px' }}>#</th>
                   <th>Student</th>
                   <th>Student ID</th>
-                  <th>Department</th>
+                  <th>Cumulative %</th>
                   <th>Recorded Status</th>
-                  <th style={{ textAlign: 'center', width: '290px' }}>Mark Participation</th>
+                  <th style={{ textAlign: 'center', width: '270px' }}>Mark Participation</th>
                 </tr>
               </thead>
               <tbody>
-                {eligibleStudents.map((student, index) => {
+                {visibleStudents.map((student, index) => {
                   const currentStatus = draftMarks[student.id];
                   const initials = getInitials(student.name);
+                  const overall = studentStatsMap.get(student.id);
+                  const isFocused = keyboardRollCall && index === focusedIndex;
 
                   return (
-                    <tr key={student.id}>
-                      <td style={{ color: 'var(--slate-400)', fontWeight: 600 }}>{index + 1}</td>
+                    <tr
+                      key={student.id}
+                      className={isFocused ? 'row-focused' : ''}
+                      onClick={() => setFocusedIndex(index)}
+                    >
+                      <td className="tabular-nums" style={{ color: 'var(--text-muted)', fontWeight: 600 }}>
+                        {index + 1}
+                      </td>
                       <td>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                          <div className="student-avatar" style={{ width: '30px', height: '30px', fontSize: '0.72rem' }}>
+                          <div
+                            className="student-avatar"
+                            style={{
+                              width: '30px',
+                              height: '30px',
+                              fontSize: '0.72rem',
+                              background: 'linear-gradient(145deg, var(--primary-500), var(--primary-700))',
+                            }}
+                          >
                             {initials}
                           </div>
-                          <span style={{ fontWeight: 700, color: 'var(--slate-900)' }}>
-                            {student.name}
-                          </span>
+                          <div>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                outlet.openStudentProfile?.(student.id);
+                              }}
+                              style={{
+                                background: 'none',
+                                border: 'none',
+                                padding: 0,
+                                fontWeight: 700,
+                                color: 'var(--text-primary)',
+                                cursor: 'pointer',
+                                textAlign: 'left',
+                              }}
+                            >
+                              {student.name}
+                            </button>
+                            <div style={{ fontSize: '0.71rem', color: 'var(--text-muted)' }}>
+                              {student.department}
+                            </div>
+                          </div>
                         </div>
                       </td>
-                      <td style={{ fontWeight: 700, fontFamily: 'var(--font-mono)' }}>
-                        <span style={{ backgroundColor: 'var(--slate-100)', padding: '0.15rem 0.45rem', borderRadius: '4px', border: '1px solid var(--slate-200)', fontSize: '0.8rem' }}>
-                          {student.studentId}
+                      <td>
+                        <span className="code-chip">{student.studentId}</span>
+                      </td>
+                      <td className="tabular-nums">
+                        <span
+                          style={{
+                            fontWeight: 700,
+                            color: overall?.isLow ? 'var(--status-a-text)' : 'var(--text-primary)',
+                          }}
+                        >
+                          {formatPercentage(overall?.percentage)}
                         </span>
                       </td>
-                      <td>{student.department}</td>
                       <td>
                         {currentStatus ? (
-                          <span
-                            className={`badge ${STATUS_CONFIG[currentStatus]?.badgeClass}`}
-                          >
+                          <span className={`badge ${STATUS_CONFIG[currentStatus]?.badgeClass}`}>
                             <span className="status-dot" />
                             <strong>{currentStatus}</strong> • {STATUS_CONFIG[currentStatus]?.label}
                           </span>
                         ) : (
-                          <span className="badge badge-neutral" style={{ color: 'var(--slate-400)' }}>
-                            <span className="status-dot" style={{ backgroundColor: 'var(--slate-300)' }} />
+                          <span className="badge badge-neutral">
+                            <span className="status-dot" style={{ backgroundColor: 'var(--text-subtle)' }} />
                             Unmarked
                           </span>
                         )}
