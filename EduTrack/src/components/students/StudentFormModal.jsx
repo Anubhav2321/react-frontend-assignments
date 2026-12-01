@@ -297,10 +297,10 @@ export const StudentFormModal = ({ isOpen, studentToEdit = null, onClose }) => {
                           alignItems: 'center',
                           gap: '0.5rem',
                           fontSize: '0.85rem',
-                          padding: '0.35rem 0.5rem',
+                          padding: '0.4rem 0.6rem',
                           borderRadius: 'var(--radius-sm)',
-                          backgroundColor: isChecked ? 'var(--primary-50)' : 'var(--slate-50)',
-                          border: isChecked ? '1px solid var(--primary-200)' : '1px solid var(--slate-200)',
+                          backgroundColor: isChecked ? 'var(--primary-50)' : 'var(--glass-surface-recessed)',
+                          border: isChecked ? '1px solid var(--primary-200)' : '1px solid var(--glass-hairline)',
                           cursor: 'pointer',
                         }}
                       >
@@ -309,10 +309,10 @@ export const StudentFormModal = ({ isOpen, studentToEdit = null, onClose }) => {
                           checked={isChecked}
                           onChange={() => handleToggleSubject(sub.id)}
                         />
-                        <span style={{ fontWeight: 600, color: 'var(--slate-800)' }}>
+                        <span style={{ fontWeight: 700, color: isChecked ? 'var(--primary-600)' : 'var(--text-primary)' }}>
                           {sub.subjectCode}
                         </span>
-                        <span style={{ color: 'var(--slate-600)' }}>— {sub.subjectName}</span>
+                        <span style={{ color: 'var(--text-secondary)' }}>— {sub.subjectName}</span>
                       </label>
                     );
                   })}
