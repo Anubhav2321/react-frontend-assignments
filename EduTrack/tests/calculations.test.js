@@ -5,6 +5,7 @@ import {
   isBelowThreshold,
   formatPercentage,
   getAttendanceRecordKey,
+  calculateThresholdProjection,
   ATTENDANCE_STATUS,
 } from '../src/utils/attendanceCalculations';
 
@@ -96,6 +97,21 @@ describe('Attendance Calculation Utilities & Policies', () => {
   it('generates consistent and predictable composite record keys', () => {
     const key = getAttendanceRecordKey('stu-1', 'sub-1', '2026-10-28');
     expect(key).toBe('stu-1_sub-1_2026-10-28');
+  });
+
+  it('computes accurate threshold recovery classes and safe absence margins', () => {
+    // 1 Present, 4 Absent (20%) with 45% threshold -> needs ceil((45*5 - 100*1)/(100-45)) = ceil(125/55) = 3 consecutive P
+    const rec = calculateThresholdProjection(1, 4, 45);
+    expect(rec.status).toBe('recovery');
+    expect(rec.classesNeeded).toBe(3);
+
+    // 4 Present, 1 Absent (80%) with 45% threshold -> max countable = floor(400/45) = 8 -> margin = 8 - 5 = 3 A
+    const safe = calculateThresholdProjection(4, 1, 45);
+    expect(safe.status).toBe('safe');
+    expect(safe.safeMargin).toBe(3);
+
+    const none = calculateThresholdProjection(0, 0, 45);
+    expect(none.status).toBe('no-data');
   });
 });
 
