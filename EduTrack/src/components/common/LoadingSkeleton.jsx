@@ -8,9 +8,9 @@ export const LoadingSkeleton = ({ rows = 5 }) => {
           key={i}
           style={{
             height: '2rem',
-            backgroundColor: 'var(--slate-200)',
+            backgroundColor: 'var(--glass-surface-recessed)',
             borderRadius: 'var(--radius-sm)',
-            opacity: 0.6,
+            opacity: 0.75,
             animation: 'pulse 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite',
           }}
         />

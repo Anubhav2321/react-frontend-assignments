@@ -9,16 +9,13 @@ export const ChartCard = ({
   action,
   isEmpty = false,
   emptyMessage = 'No attendance activity recorded for this visualization.',
-  minHeight = 300,
+  minHeight = 230,
 }) => {
   return (
     <div
+      className="table-card"
       style={{
-        backgroundColor: '#ffffff',
-        border: '1px solid var(--slate-200)',
-        borderRadius: 'var(--radius-lg)',
-        boxShadow: 'var(--shadow-sm)',
-        padding: '1.25rem',
+        padding: '1.15rem 1.25rem',
         display: 'flex',
         flexDirection: 'column',
       }}
@@ -28,7 +25,7 @@ export const ChartCard = ({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          marginBottom: '1rem',
+          marginBottom: '0.85rem',
           flexWrap: 'wrap',
           gap: '0.5rem',
         }}
@@ -36,16 +33,16 @@ export const ChartCard = ({
         <div>
           <h3
             style={{
-              fontSize: '1rem',
-              fontWeight: 700,
-              color: 'var(--slate-900)',
-              letterSpacing: '-0.01em',
+              fontSize: '0.98rem',
+              fontWeight: 800,
+              color: 'var(--text-primary)',
+              letterSpacing: '-0.015em',
             }}
           >
             {title}
           </h3>
           {subtitle && (
-            <p style={{ fontSize: '0.78rem', color: 'var(--slate-500)', marginTop: '0.15rem' }}>
+            <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.15rem' }}>
               {subtitle}
             </p>
           )}
@@ -69,4 +66,3 @@ export const ChartCard = ({
 };
 
 export default ChartCard;
-

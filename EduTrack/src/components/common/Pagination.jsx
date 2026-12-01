@@ -20,17 +20,17 @@ export const Pagination = ({
         alignItems: 'center',
         justifyContent: 'space-between',
         padding: '0.85rem 1.25rem',
-        borderTop: '1px solid var(--slate-200)',
-        fontSize: '0.85rem',
-        color: 'var(--slate-600)',
+        borderTop: '1px solid var(--glass-hairline)',
+        fontSize: '0.82rem',
+        color: 'var(--text-muted)',
         flexWrap: 'wrap',
         gap: '0.5rem',
       }}
     >
-      <div>
-        Showing <strong style={{ color: 'var(--slate-900)' }}>{startItem}</strong> to{' '}
-        <strong style={{ color: 'var(--slate-900)' }}>{endItem}</strong> of{' '}
-        <strong style={{ color: 'var(--slate-900)' }}>{totalItems}</strong> entries
+      <div className="tabular-nums">
+        Showing <strong style={{ color: 'var(--text-primary)' }}>{startItem}</strong> to{' '}
+        <strong style={{ color: 'var(--text-primary)' }}>{endItem}</strong> of{' '}
+        <strong style={{ color: 'var(--text-primary)' }}>{totalItems}</strong> entries
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
         <button
@@ -42,7 +42,7 @@ export const Pagination = ({
           <ChevronLeft size={16} />
           <span>Previous</span>
         </button>
-        <span style={{ padding: '0 0.5rem', fontWeight: 600 }}>
+        <span className="tabular-nums" style={{ padding: '0 0.5rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
           {currentPage} / {totalPages || 1}
         </span>
         <button

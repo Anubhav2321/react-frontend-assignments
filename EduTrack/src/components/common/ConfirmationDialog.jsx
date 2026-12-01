@@ -35,7 +35,7 @@ export const ConfirmationDialog = ({
       <div className="modal-card">
         <div className="modal-header">
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-            {isDestructive && <AlertTriangle size={20} color="#dc2626" />}
+            {isDestructive && <AlertTriangle size={20} color="var(--status-a-solid)" />}
             <h3 id="dialog-title" className="modal-title">
               {title}
             </h3>
@@ -56,7 +56,7 @@ export const ConfirmationDialog = ({
           </button>
         </div>
         <div className="modal-body">
-          <p style={{ color: 'var(--slate-600)', fontSize: '0.92rem', lineHeight: '1.5' }}>
+          <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', lineHeight: '1.55' }}>
             {message}
           </p>
         </div>

@@ -5,23 +5,13 @@ export const SummaryCard = ({
   value,
   subtext,
   icon: Icon,
-  iconColor = '#4f46e5',
-  iconBg = '#eef2ff',
+  iconColor = 'var(--primary-500)',
+  iconBg = 'var(--primary-50)',
   badgeText,
   badgeType = 'neutral',
-  accentColor,
 }) => {
   return (
-    <div
-      className="metric-card"
-      style={
-        accentColor
-          ? {
-              borderTop: `3px solid ${accentColor}`,
-            }
-          : {}
-      }
-    >
+    <div className="metric-card">
       <div className="metric-header">
         <span className="metric-label">{label}</span>
         {Icon && (
@@ -50,7 +40,7 @@ export const SummaryCard = ({
           {badgeText && (
             <span
               className={`badge badge-${badgeType}`}
-              style={{ fontSize: '0.68rem', padding: '0.12rem 0.5rem' }}
+              style={{ fontSize: '0.68rem', padding: '0.12rem 0.52rem' }}
             >
               {badgeText}
             </span>
