@@ -1,199 +1,370 @@
 import React, { useState } from 'react';
-import { 
-  Box, 
-  IconButton, 
-  Typography, 
-  Avatar, 
-  useTheme, 
-  Menu, 
-  MenuItem, 
-  InputBase, 
+import {
+  Box,
+  IconButton,
+  Typography,
+  Avatar,
+  Button,
+  Menu,
+  MenuItem,
+  InputBase,
   Badge,
   ListItemIcon,
-  Divider
+  Divider,
+  Tooltip,
+  useTheme,
 } from '@mui/material';
-import MenuIcon from '@mui/icons-material/Menu';
-import SearchIcon from '@mui/icons-material/Search';
-import NotificationsIcon from '@mui/icons-material/Notifications';
-import SettingsIcon from '@mui/icons-material/Settings';
-import LogoutIcon from '@mui/icons-material/Logout';
-import PersonIcon from '@mui/icons-material/Person';
+import { alpha } from '@mui/material/styles';
+import MenuRoundedIcon from '@mui/icons-material/MenuRounded';
+import SearchRoundedIcon from '@mui/icons-material/SearchRounded';
+import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
+import NotificationsNoneRoundedIcon from '@mui/icons-material/NotificationsNoneRounded';
+import DownloadRoundedIcon from '@mui/icons-material/DownloadRounded';
+import SettingsOutlinedIcon from '@mui/icons-material/SettingsOutlined';
+import LogoutRoundedIcon from '@mui/icons-material/LogoutRounded';
+import PersonOutlineRoundedIcon from '@mui/icons-material/PersonOutlineRounded';
 
-const Header = ({ handleDrawerToggle, searchQuery, setSearchQuery }) => {
+const SECTION_META = {
+  dashboard: {
+    title: 'Performance Overview',
+    subtitle: 'Real-time order volume, revenue flow, and fulfillment health',
+  },
+  orders: {
+    title: 'Orders Ledger',
+    subtitle: 'Inspect, search, and audit individual customer transactions',
+  },
+  customers: {
+    title: 'Customers',
+    subtitle: 'Spending distribution and ordering frequency across buyers',
+  },
+  products: {
+    title: 'Product Catalog',
+    subtitle: 'Unit velocity and category contribution across SKUs',
+  },
+  analytics: {
+    title: 'Channel & Category Analytics',
+    subtitle: 'Revenue breakdown by product line and purchase device',
+  },
+};
+
+const INITIAL_NOTIFICATIONS = [
+  { id: 'ORD-1043', title: 'Order #ORD-1043 is now Processing', meta: 'Marcus Johnson • $89.00', unread: true },
+  { id: 'ORD-1044', title: 'Coffee Maker order awaiting confirmation', meta: 'Emily Davis • $249.00', unread: true },
+  { id: 'ORD-1042', title: 'Order #ORD-1042 settled', meta: 'Sarah Wilson • $129.00', unread: false },
+];
+
+const glassIconBtnSx = {
+  width: 42,
+  height: 42,
+  background: 'linear-gradient(180deg, rgba(255, 255, 255, 0.78) 0%, rgba(255, 255, 255, 0.52) 100%)',
+  backdropFilter: 'blur(16px)',
+  WebkitBackdropFilter: 'blur(16px)',
+  border: '1px solid rgba(255, 255, 255, 0.85)',
+  boxShadow: '0 2px 10px -2px rgba(15, 23, 42, 0.06), inset 0 1px 0 #ffffff',
+  color: 'text.primary',
+  '&:hover': {
+    background: 'rgba(255, 255, 255, 0.92)',
+    transform: 'translateY(-1px)',
+  },
+};
+
+const Header = ({
+  handleDrawerToggle,
+  searchQuery,
+  setSearchQuery,
+  activeSection,
+  onExportCsv,
+  onQuickSearchOrder,
+  onShowToast,
+}) => {
   const theme = useTheme();
-  
-  // States for search and menus
-  const [searchOpen, setSearchOpen] = useState(false);
+  const [notifications, setNotifications] = useState(INITIAL_NOTIFICATIONS);
   const [anchorElNotif, setAnchorElNotif] = useState(null);
   const [anchorElProfile, setAnchorElProfile] = useState(null);
 
-  const handleOpenNotif = (event) => setAnchorElNotif(event.currentTarget);
-  const handleCloseNotif = () => setAnchorElNotif(null);
+  const unreadCount = notifications.filter((n) => n.unread).length;
+  const meta = SECTION_META[activeSection] || SECTION_META.dashboard;
 
-  const handleOpenProfile = (event) => setAnchorElProfile(event.currentTarget);
-  const handleCloseProfile = () => setAnchorElProfile(null);
+  const markAllRead = () => {
+    setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })));
+  };
 
   return (
-    <Box sx={{
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      p: 3,
-      mb: 1,
-      flexWrap: 'wrap',
-      gap: 2
-    }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+    <Box
+      sx={{
+        display: 'flex',
+        alignItems: { xs: 'flex-start', lg: 'center' },
+        justifyContent: 'space-between',
+        flexDirection: { xs: 'column', lg: 'row' },
+        gap: 2,
+        mb: 3,
+      }}
+    >
+      {/* Left Title Block */}
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
         <IconButton
-          color="inherit"
-          aria-label="open drawer"
-          edge="start"
+          aria-label="Open navigation menu"
           onClick={handleDrawerToggle}
-          sx={{ display: { md: 'none' } }}
+          sx={{ ...glassIconBtnSx, display: { md: 'none' } }}
         >
-          <MenuIcon />
+          <MenuRoundedIcon fontSize="small" />
         </IconButton>
         <Box>
-          <Typography variant="h4" sx={{ color: 'text.primary', mb: 0.5, fontSize: { xs: '1.5rem', sm: '2.125rem' } }}>
-            Dashboard
+          <Typography
+            variant="h4"
+            sx={{
+              color: 'text.primary',
+              fontSize: { xs: '1.45rem', sm: '1.85rem' },
+              lineHeight: 1.15,
+            }}
+          >
+            {meta.title}
           </Typography>
-          <Typography variant="body2" sx={{ color: 'text.secondary', display: { xs: 'none', sm: 'block' } }}>
-            Overview of your order management performance
-          </Typography>
-          <Typography variant="body2" sx={{ color: 'text.secondary', display: { xs: 'block', sm: 'none' } }}>
-            Overview of performance
+          <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.4 }}>
+            {meta.subtitle}
           </Typography>
         </Box>
       </Box>
 
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-        
-        {/* Search Bar */}
-        <Box sx={{ 
-          display: 'flex', 
-          alignItems: 'center', 
-          background: searchOpen ? 'rgba(255,255,255,0.05)' : 'transparent',
-          borderRadius: '20px',
-          px: searchOpen ? 2 : 0,
-          transition: 'all 0.3s ease',
-          width: searchOpen ? { xs: '150px', sm: '200px' } : '40px',
-          overflow: 'hidden'
-        }}>
-          <IconButton onClick={() => setSearchOpen(!searchOpen)} sx={{ 
-            color: 'text.secondary',
-            '&:hover': { background: searchOpen ? 'transparent' : 'rgba(255,255,255,0.05)', color: 'text.primary' }
-          }}>
-            <SearchIcon />
-          </IconButton>
+      {/* Right Action Cluster */}
+      <Box
+        sx={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 1.25,
+          flexWrap: 'wrap',
+          width: { xs: '100%', lg: 'auto' },
+          justifyContent: { xs: 'space-between', lg: 'flex-end' },
+        }}
+      >
+        {/* Frosted Pill Search */}
+        <Box
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 1,
+            px: 1.75,
+            height: 42,
+            flex: { xs: '1 1 220px', sm: '0 1 270px' },
+            borderRadius: '9999px',
+            background: 'linear-gradient(180deg, rgba(255, 255, 255, 0.78) 0%, rgba(255, 255, 255, 0.56) 100%)',
+            backdropFilter: 'blur(18px)',
+            WebkitBackdropFilter: 'blur(18px)',
+            border: '1px solid rgba(255, 255, 255, 0.85)',
+            boxShadow: '0 2px 10px -2px rgba(15, 23, 42, 0.05), inset 0 1px 0 #ffffff',
+            transition: 'all 0.2s ease',
+            '&:focus-within': {
+              background: 'rgba(255, 255, 255, 0.92)',
+              borderColor: alpha(theme.palette.primary.main, 0.4),
+              boxShadow: `0 0 0 3px ${alpha(theme.palette.primary.main, 0.12)}, inset 0 1px 0 #ffffff`,
+            },
+          }}
+        >
+          <SearchRoundedIcon sx={{ fontSize: 18, color: 'text.secondary', flexShrink: 0 }} />
           <InputBase
-            placeholder="Search orders, customers..."
+            placeholder="Search order, customer, SKU..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            sx={{ 
-              color: 'text.primary', 
-              width: searchOpen ? '100%' : '0px',
-              opacity: searchOpen ? 1 : 0,
-              transition: 'all 0.3s ease',
+            sx={{
+              flex: 1,
+              fontSize: '0.875rem',
+              color: 'text.primary',
+              '& input::placeholder': {
+                color: 'text.secondary',
+                opacity: 0.85,
+              },
             }}
           />
+          {searchQuery && (
+            <IconButton
+              size="small"
+              aria-label="Clear search"
+              onClick={() => setSearchQuery('')}
+              sx={{ p: 0.4, color: 'text.secondary' }}
+            >
+              <CloseRoundedIcon sx={{ fontSize: 16 }} />
+            </IconButton>
+          )}
         </Box>
 
-        {/* Notifications */}
-        <IconButton 
-          onClick={handleOpenNotif}
-          sx={{ 
-            color: 'text.secondary',
-            '&:hover': { background: 'rgba(255,255,255,0.05)', color: 'text.primary' }
-          }}
-        >
-          <Badge badgeContent={3} color="primary">
-            <NotificationsIcon />
-          </Badge>
-        </IconButton>
-        
-        <Menu
-          anchorEl={anchorElNotif}
-          open={Boolean(anchorElNotif)}
-          onClose={handleCloseNotif}
-          PaperProps={{
-            sx: {
-              mt: 1.5,
-              background: 'rgba(20, 20, 25, 0.9)',
-              backdropFilter: 'blur(20px)',
-              border: '1px solid rgba(255,255,255,0.1)',
-              color: '#fff',
-              minWidth: '250px'
-            }
-          }}
-        >
-          <Box sx={{ px: 2, py: 1.5 }}>
-            <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>Notifications</Typography>
-          </Box>
-          <Divider sx={{ borderColor: 'rgba(255,255,255,0.1)' }} />
-          <MenuItem onClick={handleCloseNotif} sx={{ py: 1.5 }}>
-            <Typography variant="body2">New order #ORD-1075 received</Typography>
-          </MenuItem>
-          <MenuItem onClick={handleCloseNotif} sx={{ py: 1.5 }}>
-            <Typography variant="body2">Product "Coffee Maker" is low on stock</Typography>
-          </MenuItem>
-          <MenuItem onClick={handleCloseNotif} sx={{ py: 1.5 }}>
-            <Typography variant="body2">System update scheduled for midnight</Typography>
-          </MenuItem>
-        </Menu>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}>
+          {/* Liquid Glass Primary / Secondary Export Button */}
+          <Button
+            variant="contained"
+            startIcon={<DownloadRoundedIcon sx={{ fontSize: 18 }} />}
+            onClick={onExportCsv}
+            sx={{ height: 42, px: 2.25 }}
+          >
+            Export CSV
+          </Button>
 
-        {/* Profile */}
-        <Avatar 
-          onClick={handleOpenProfile}
-          sx={{ 
-            width: 40, 
-            height: 40, 
-            ml: 1, 
-            bgcolor: theme.palette.primary.main,
-            color: '#000',
-            fontWeight: 'bold',
-            cursor: 'pointer',
-            border: '2px solid rgba(255,255,255,0.1)',
-            transition: 'all 0.2s',
-            '&:hover': { borderColor: theme.palette.primary.main, transform: 'scale(1.05)' }
-          }}
-        >
-          AN
-        </Avatar>
+          {/* Notifications */}
+          <Tooltip title="Notifications">
+            <IconButton
+              aria-label="Notifications"
+              onClick={(e) => setAnchorElNotif(e.currentTarget)}
+              sx={glassIconBtnSx}
+            >
+              <Badge
+                badgeContent={unreadCount}
+                color="primary"
+                sx={{
+                  '& .MuiBadge-badge': {
+                    fontSize: '0.68rem',
+                    height: 17,
+                    minWidth: 17,
+                  },
+                }}
+              >
+                <NotificationsNoneRoundedIcon fontSize="small" />
+              </Badge>
+            </IconButton>
+          </Tooltip>
 
-        <Menu
-          anchorEl={anchorElProfile}
-          open={Boolean(anchorElProfile)}
-          onClose={handleCloseProfile}
-          PaperProps={{
-            sx: {
-              mt: 1.5,
-              background: 'rgba(20, 20, 25, 0.9)',
-              backdropFilter: 'blur(20px)',
-              border: '1px solid rgba(255,255,255,0.1)',
-              color: '#fff',
-              minWidth: '200px'
-            }
-          }}
-        >
-          <Box sx={{ px: 2, py: 1.5 }}>
-            <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>Anubhav</Typography>
-            <Typography variant="caption" sx={{ color: 'text.secondary' }}>Administrator</Typography>
-          </Box>
-          <Divider sx={{ borderColor: 'rgba(255,255,255,0.1)' }} />
-          <MenuItem onClick={handleCloseProfile}>
-            <ListItemIcon><PersonIcon fontSize="small" sx={{ color: 'text.secondary' }} /></ListItemIcon>
-            Profile
-          </MenuItem>
-          <MenuItem onClick={handleCloseProfile}>
-            <ListItemIcon><SettingsIcon fontSize="small" sx={{ color: 'text.secondary' }} /></ListItemIcon>
-            Settings
-          </MenuItem>
-          <Divider sx={{ borderColor: 'rgba(255,255,255,0.1)' }} />
-          <MenuItem onClick={handleCloseProfile}>
-            <ListItemIcon><LogoutIcon fontSize="small" sx={{ color: 'error.main' }} /></ListItemIcon>
-            <Typography color="error">Logout</Typography>
-          </MenuItem>
-        </Menu>
+          <Menu
+            anchorEl={anchorElNotif}
+            open={Boolean(anchorElNotif)}
+            onClose={() => setAnchorElNotif(null)}
+            slotProps={{
+              paper: {
+                sx: { minWidth: 300, maxWidth: 340, p: 0.5 },
+              },
+            }}
+          >
+            <Box
+              sx={{
+                px: 1.5,
+                py: 1,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+              }}
+            >
+              <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
+                Activity Feed
+              </Typography>
+              {unreadCount > 0 && (
+                <Button
+                  size="small"
+                  variant="text"
+                  onClick={markAllRead}
+                  sx={{ py: 0.25, px: 1, fontSize: '0.75rem' }}
+                >
+                  Mark all read
+                </Button>
+              )}
+            </Box>
+            <Divider sx={{ my: 0.5 }} />
+            {notifications.map((item) => (
+              <MenuItem
+                key={item.id}
+                onClick={() => {
+                  setNotifications((prev) =>
+                    prev.map((n) => (n.id === item.id ? { ...n, unread: false } : n))
+                  );
+                  setAnchorElNotif(null);
+                  onQuickSearchOrder(item.id);
+                }}
+                sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.25, py: 1.1 }}
+              >
+                <Box
+                  sx={{
+                    width: 7,
+                    height: 7,
+                    borderRadius: '50%',
+                    mt: 0.8,
+                    flexShrink: 0,
+                    bgcolor: item.unread ? 'primary.main' : 'transparent',
+                  }}
+                />
+                <Box sx={{ minWidth: 0 }}>
+                  <Typography variant="body2" sx={{ fontWeight: item.unread ? 600 : 500, whiteSpace: 'normal' }}>
+                    {item.title}
+                  </Typography>
+                  <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                    {item.meta}
+                  </Typography>
+                </Box>
+              </MenuItem>
+            ))}
+          </Menu>
+
+          {/* Profile */}
+          <Avatar
+            onClick={(e) => setAnchorElProfile(e.currentTarget)}
+            sx={{
+              width: 42,
+              height: 42,
+              background: 'linear-gradient(145deg, #0f172a 0%, #334155 100%)',
+              color: '#ffffff',
+              fontSize: '0.85rem',
+              fontWeight: 700,
+              cursor: 'pointer',
+              border: '2px solid rgba(255, 255, 255, 0.9)',
+              boxShadow: '0 4px 12px rgba(15, 23, 42, 0.14)',
+              transition: 'transform 0.2s ease',
+              '&:hover': { transform: 'scale(1.04)' },
+            }}
+          >
+            AN
+          </Avatar>
+
+          <Menu
+            anchorEl={anchorElProfile}
+            open={Boolean(anchorElProfile)}
+            onClose={() => setAnchorElProfile(null)}
+            slotProps={{
+              paper: {
+                sx: { minWidth: 210, p: 0.5 },
+              },
+            }}
+          >
+            <Box sx={{ px: 1.5, py: 1 }}>
+              <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
+                Anubhav
+              </Typography>
+              <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                admin@orderly.io
+              </Typography>
+            </Box>
+            <Divider sx={{ my: 0.5 }} />
+            <MenuItem
+              onClick={() => {
+                setAnchorElProfile(null);
+                onShowToast('Signed in as Anubhav (Store Administrator).');
+              }}
+            >
+              <ListItemIcon>
+                <PersonOutlineRoundedIcon fontSize="small" />
+              </ListItemIcon>
+              Account Profile
+            </MenuItem>
+            <MenuItem
+              onClick={() => {
+                setAnchorElProfile(null);
+                onShowToast('Workspace preferences synced.');
+              }}
+            >
+              <ListItemIcon>
+                <SettingsOutlinedIcon fontSize="small" />
+              </ListItemIcon>
+              Workspace Settings
+            </MenuItem>
+            <Divider sx={{ my: 0.5 }} />
+            <MenuItem
+              onClick={() => {
+                setAnchorElProfile(null);
+                onShowToast('Demo session remains active.');
+              }}
+              sx={{ color: 'error.main' }}
+            >
+              <ListItemIcon>
+                <LogoutRoundedIcon fontSize="small" color="error" />
+              </ListItemIcon>
+              Sign Out
+            </MenuItem>
+          </Menu>
+        </Box>
       </Box>
     </Box>
   );
