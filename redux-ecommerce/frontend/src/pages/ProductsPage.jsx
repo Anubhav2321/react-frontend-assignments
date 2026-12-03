@@ -19,7 +19,6 @@ import {
   selectProductFilters,
   setSearchTerm,
   setSelectedCategory,
-  setMinPrice,
   setMaxPrice,
   setSortBy,
   resetFilters,
@@ -37,11 +36,8 @@ export const ProductsPage = () => {
   const categories = useAppSelector(selectCategories);
   const filters = useAppSelector(selectProductFilters);
 
-  // Pagination state
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 8;
-
-  // Filter drawer toggle for mobile
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
   useEffect(() => {
@@ -51,7 +47,6 @@ export const ProductsPage = () => {
     }
   }, [status, dispatch]);
 
-  // URL query sync
   useEffect(() => {
     const catQuery = searchParams.get('category');
     const searchParam = searchParams.get('search');
@@ -63,7 +58,6 @@ export const ProductsPage = () => {
     }
   }, [searchParams, dispatch]);
 
-  // Reset pagination on filter change
   useEffect(() => {
     setCurrentPage(1);
   }, [filters]);
@@ -81,29 +75,31 @@ export const ProductsPage = () => {
 
   return (
     <div className="container">
-      <Breadcrumbs items={[{ label: 'Catalog', path: '/products' }]} />
+      <Breadcrumbs items={[{ label: 'Archive Catalog', path: '/products' }]} />
 
-      {/* Header bar */}
+      {/* Editorial Catalog Masthead */}
       <div
         style={{
           display: 'flex',
           flexWrap: 'wrap',
-          alignItems: 'center',
+          alignItems: 'flex-end',
           justifyContent: 'space-between',
           gap: '1rem',
           marginBottom: '2rem',
+          paddingBottom: '1.25rem',
+          borderBottom: '1px solid var(--border-light)',
         }}
       >
         <div>
-          <h1 style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--text-primary)' }}>
-            Curated Products
+          <span className="editorial-kicker">ARCHIVE INDEX</span>
+          <h1 className="editorial-title" style={{ fontSize: '2.15rem', marginTop: '0.2rem' }}>
+            Curated Pieces
           </h1>
-          <p style={{ color: 'var(--text-secondary)', fontSize: '0.925rem' }}>
-            Showing {products.length} {products.length === 1 ? 'item' : 'items'} matching your selection
+          <p className="font-mono" style={{ color: 'var(--text-muted)', fontSize: '0.78rem', marginTop: '0.3rem' }}>
+            SHOWING {products.length} {products.length === 1 ? 'PIECE' : 'PIECES'} · PAGE {currentPage} OF {totalPages}
           </p>
         </div>
 
-        {/* Mobile Filter Toggle */}
         <button
           type="button"
           onClick={() => setMobileFiltersOpen(!mobileFiltersOpen)}
@@ -111,7 +107,7 @@ export const ProductsPage = () => {
           style={{ display: 'none' }}
         >
           <SlidersHorizontal size={16} />
-          <span>Filters & Sort</span>
+          <span>{mobileFiltersOpen ? 'Hide Filters' : 'Filters & Sort'}</span>
         </button>
       </div>
 
@@ -133,8 +129,8 @@ export const ProductsPage = () => {
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
             <AlertCircle size={24} />
             <div>
-              <p style={{ fontWeight: 600 }}>Failed to load catalogue products</p>
-              <p style={{ fontSize: '0.85rem' }}>{error || 'Network error connecting to catalog'}</p>
+              <p style={{ fontWeight: 700 }}>Unable to retrieve catalogue</p>
+              <p style={{ fontSize: '0.85rem' }}>{error || 'Connection interrupted while fetching products'}</p>
             </div>
           </div>
           <button
@@ -147,12 +143,12 @@ export const ProductsPage = () => {
         </div>
       )}
 
-      {/* Main Layout: Filters sidebar + Grid */}
+      {/* Main Layout */}
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: '260px 1fr',
-          gap: '2.5rem',
+          gridTemplateColumns: '275px 1fr',
+          gap: '2.25rem',
           alignItems: 'start',
         }}
         className="catalog-layout"
@@ -168,123 +164,123 @@ export const ProductsPage = () => {
             boxShadow: 'var(--shadow-sm)',
             display: 'flex',
             flexDirection: 'column',
-            gap: '1.75rem',
+            gap: '1.5rem',
           }}
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <h3 style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-              Filters
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid var(--border-light)', paddingBottom: '0.75rem' }}>
+            <h3 className="editorial-title" style={{ fontSize: '1.15rem' }}>
+              Refine Archive
             </h3>
             <button
               type="button"
               onClick={handleReset}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.3rem',
-                fontSize: '0.8rem',
-                color: 'var(--primary-600)',
-                fontWeight: 600,
-              }}
+              className="btn btn-secondary btn-sm"
+              style={{ padding: '0.3rem 0.65rem', fontSize: '0.75rem' }}
               title="Reset all filters"
             >
-              <RotateCcw size={14} />
+              <RotateCcw size={13} />
               <span>Reset</span>
             </button>
           </div>
 
-          {/* Search Input */}
           <div>
-            <label className="form-label">Search Keywords</label>
+            <label className="form-label" htmlFor="catalog-search-input">Search Keywords</label>
             <div style={{ position: 'relative' }}>
               <Search
-                size={16}
+                size={15}
                 style={{
                   position: 'absolute',
-                  left: '0.75rem',
+                  left: '0.8rem',
                   top: '50%',
                   transform: 'translateY(-50%)',
                   color: 'var(--text-muted)',
                 }}
               />
               <input
+                id="catalog-search-input"
                 type="text"
-                placeholder="Title, description..."
+                placeholder="Title, material, model..."
                 value={filters.searchTerm}
                 onChange={(e) => dispatch(setSearchTerm(e.target.value))}
                 className="form-input"
-                style={{ paddingLeft: '2.25rem', fontSize: '0.875rem' }}
+                style={{ paddingLeft: '2.3rem', fontSize: '0.86rem' }}
               />
             </div>
           </div>
 
-          {/* Categories */}
           <div>
-            <label className="form-label">Category</label>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+            <label className="form-label">Department</label>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
               <button
                 type="button"
                 onClick={() => dispatch(setSelectedCategory('all'))}
                 style={{
                   textAlign: 'left',
-                  padding: '0.45rem 0.75rem',
+                  padding: '0.5rem 0.75rem',
                   borderRadius: 'var(--radius-md)',
-                  fontSize: '0.875rem',
+                  fontSize: '0.86rem',
                   fontWeight: filters.selectedCategory === 'all' ? 700 : 500,
-                  backgroundColor: filters.selectedCategory === 'all' ? 'var(--primary-50)' : 'transparent',
-                  color: filters.selectedCategory === 'all' ? 'var(--primary-700)' : 'var(--text-secondary)',
-                  transition: 'background-color 0.15s ease',
+                  backgroundColor: filters.selectedCategory === 'all' ? 'var(--primary-600)' : 'transparent',
+                  color: filters.selectedCategory === 'all' ? '#fffdf8' : 'var(--text-secondary)',
+                  border: '1px solid',
+                  borderColor: filters.selectedCategory === 'all' ? 'var(--primary-600)' : 'transparent',
+                  transition: 'all 0.15s ease',
                 }}
               >
-                All Categories
+                All Departments
               </button>
-              {categories.map((cat) => (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => dispatch(setSelectedCategory(cat))}
-                  style={{
-                    textAlign: 'left',
-                    padding: '0.45rem 0.75rem',
-                    borderRadius: 'var(--radius-md)',
-                    fontSize: '0.875rem',
-                    fontWeight: filters.selectedCategory === cat ? 700 : 500,
-                    textTransform: 'capitalize',
-                    backgroundColor: filters.selectedCategory === cat ? 'var(--primary-50)' : 'transparent',
-                    color: filters.selectedCategory === cat ? 'var(--primary-700)' : 'var(--text-secondary)',
-                    transition: 'background-color 0.15s ease',
-                  }}
-                >
-                  {cat}
-                </button>
-              ))}
+              {categories.map((cat) => {
+                const isSelected = filters.selectedCategory === cat;
+                return (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => dispatch(setSelectedCategory(cat))}
+                    style={{
+                      textAlign: 'left',
+                      padding: '0.5rem 0.75rem',
+                      borderRadius: 'var(--radius-md)',
+                      fontSize: '0.86rem',
+                      fontWeight: isSelected ? 700 : 500,
+                      textTransform: 'capitalize',
+                      backgroundColor: isSelected ? 'var(--primary-600)' : 'transparent',
+                      color: isSelected ? '#fffdf8' : 'var(--text-secondary)',
+                      border: '1px solid',
+                      borderColor: isSelected ? 'var(--primary-600)' : 'transparent',
+                      transition: 'all 0.15s ease',
+                    }}
+                  >
+                    {cat}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
-          {/* Sort By */}
           <div>
-            <label className="form-label">Sort Order</label>
+            <label className="form-label" htmlFor="catalog-sort-select">Sort Order</label>
             <select
+              id="catalog-sort-select"
               value={filters.sortBy}
               onChange={(e) => dispatch(setSortBy(e.target.value))}
               className="form-select"
-              style={{ fontSize: '0.875rem' }}
+              style={{ fontSize: '0.86rem' }}
             >
-              <option value="featured">Featured / Default</option>
-              <option value="price-asc">Price: Low to High</option>
-              <option value="price-desc">Price: High to Low</option>
-              <option value="rating-desc">Highest Customer Rating</option>
+              <option value="featured">Featured Order</option>
+              <option value="price-asc">Valuation: Low to High</option>
+              <option value="price-desc">Valuation: High to Low</option>
+              <option value="rating-desc">Highest Patron Rating</option>
               <option value="name-asc">Alphabetical: A - Z</option>
               <option value="name-desc">Alphabetical: Z - A</option>
             </select>
           </div>
 
-          {/* Price Range */}
           <div>
-            <label className="form-label">
-              Price Range: ₹{filters.minPrice} - ₹{filters.maxPrice.toLocaleString('en-IN')}
+            <label className="form-label" htmlFor="catalog-price-range">
+              Max Price: <span className="font-mono">₹{filters.maxPrice.toLocaleString('en-IN')}</span>
             </label>
             <input
+              id="catalog-price-range"
               type="range"
               min="0"
               max="100000"
@@ -293,10 +289,10 @@ export const ProductsPage = () => {
               onChange={(e) => dispatch(setMaxPrice(e.target.value))}
               style={{ width: '100%', accentColor: 'var(--primary-600)', cursor: 'pointer' }}
             />
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+            <div className="font-mono" style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
               <span>₹0</span>
               <span>₹50,000</span>
-              <span>₹1,00,000+</span>
+              <span>₹1,00,000</span>
             </div>
           </div>
         </aside>
@@ -318,7 +314,8 @@ export const ProductsPage = () => {
                 alignItems: 'center',
                 justifyContent: 'center',
                 gap: '0.5rem',
-                marginTop: '1.5rem',
+                marginTop: '1rem',
+                flexWrap: 'wrap',
               }}
             >
               <button
@@ -332,7 +329,7 @@ export const ProductsPage = () => {
                 <span>Previous</span>
               </button>
 
-              <div style={{ display: 'flex', gap: '0.25rem' }}>
+              <div style={{ display: 'flex', gap: '0.35rem' }}>
                 {Array.from({ length: totalPages }).map((_, idx) => {
                   const pageNum = idx + 1;
                   const isActive = currentPage === pageNum;
@@ -342,7 +339,7 @@ export const ProductsPage = () => {
                       key={pageNum}
                       type="button"
                       onClick={() => setCurrentPage(pageNum)}
-                      className={`btn btn-sm ${isActive ? 'btn-primary' : 'btn-secondary'}`}
+                      className={`btn btn-sm font-mono ${isActive ? 'btn-primary' : 'btn-secondary'}`}
                       style={{
                         minWidth: '36px',
                         height: '36px',
@@ -392,4 +389,3 @@ export const ProductsPage = () => {
 };
 
 export default ProductsPage;
-
