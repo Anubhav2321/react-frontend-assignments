@@ -38,7 +38,7 @@ export const QuantitySelector = ({
       style={{
         display: 'inline-flex',
         alignItems: 'center',
-        border: '1.5px solid var(--border-medium)',
+        border: '1px solid var(--border-medium)',
         borderRadius: 'var(--radius-md)',
         backgroundColor: 'var(--bg-surface)',
         overflow: 'hidden',
@@ -54,8 +54,9 @@ export const QuantitySelector = ({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          padding: isSmall ? '0.35rem 0.5rem' : '0.55rem 0.75rem',
-          backgroundColor: 'transparent',
+          padding: isSmall ? '0.42rem 0.55rem' : '0.6rem 0.8rem',
+          backgroundColor: 'var(--bg-subtle)',
+          borderRight: '1px solid var(--border-light)',
           color: quantity <= min ? 'var(--text-muted)' : 'var(--text-primary)',
           cursor: quantity <= min ? 'not-allowed' : 'pointer',
           transition: 'background-color 0.15s ease',
@@ -72,12 +73,13 @@ export const QuantitySelector = ({
         min={min}
         max={max}
         disabled={disabled}
+        className="font-mono"
         style={{
           width: isSmall ? '2.5rem' : '3.2rem',
           textAlign: 'center',
           border: 'none',
           background: 'transparent',
-          fontWeight: '600',
+          fontWeight: 700,
           fontSize: isSmall ? '0.85rem' : '0.95rem',
           color: 'var(--text-primary)',
           outline: 'none',
@@ -94,8 +96,9 @@ export const QuantitySelector = ({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          padding: isSmall ? '0.35rem 0.5rem' : '0.55rem 0.75rem',
-          backgroundColor: 'transparent',
+          padding: isSmall ? '0.42rem 0.55rem' : '0.6rem 0.8rem',
+          backgroundColor: 'var(--bg-subtle)',
+          borderLeft: '1px solid var(--border-light)',
           color: quantity >= max ? 'var(--text-muted)' : 'var(--text-primary)',
           cursor: quantity >= max ? 'not-allowed' : 'pointer',
           transition: 'background-color 0.15s ease',
@@ -109,4 +112,3 @@ export const QuantitySelector = ({
 };
 
 export default QuantitySelector;
-

@@ -12,7 +12,6 @@ export const ConfirmationModal = ({
   danger = true,
   loading = false,
 }) => {
-  // Prevent background scroll when modal open
   useEffect(() => {
     if (isOpen) {
       document.body.style.overflow = 'hidden';
@@ -32,8 +31,8 @@ export const ConfirmationModal = ({
         position: 'fixed',
         inset: 0,
         zIndex: 9999,
-        backgroundColor: 'rgba(15, 23, 42, 0.6)',
-        backdropFilter: 'blur(3px)',
+        backgroundColor: 'rgba(16, 15, 13, 0.68)',
+        backdropFilter: 'blur(4px)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -46,15 +45,17 @@ export const ConfirmationModal = ({
       <div
         style={{
           backgroundColor: 'var(--bg-surface)',
+          border: '1px solid var(--border-medium)',
           borderRadius: 'var(--radius-xl)',
           boxShadow: 'var(--shadow-xl)',
           width: '100%',
           maxWidth: '440px',
-          padding: '1.75rem',
+          padding: '1.85rem',
           position: 'relative',
         }}
       >
         <button
+          type="button"
           onClick={onClose}
           style={{
             position: 'absolute',
@@ -73,35 +74,35 @@ export const ConfirmationModal = ({
             style={{
               width: '44px',
               height: '44px',
-              borderRadius: '50%',
+              borderRadius: 'var(--radius-md)',
               backgroundColor: danger ? 'var(--danger-bg)' : 'var(--primary-50)',
               color: danger ? 'var(--danger-text)' : 'var(--primary-600)',
+              border: `1px solid ${danger ? 'var(--danger-border)' : 'var(--border-light)'}`,
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               flexShrink: 0,
             }}
           >
-            <AlertTriangle size={22} />
+            <AlertTriangle size={20} />
           </div>
 
           <div>
             <h3
               id="modal-title"
+              className="editorial-title"
               style={{
-                fontSize: '1.15rem',
-                fontWeight: 700,
-                color: 'var(--text-primary)',
-                marginBottom: '0.4rem',
+                fontSize: '1.2rem',
+                marginBottom: '0.45rem',
               }}
             >
               {title}
             </h3>
             <p
               style={{
-                fontSize: '0.9rem',
+                fontSize: '0.88rem',
                 color: 'var(--text-secondary)',
-                lineHeight: 1.5,
+                lineHeight: 1.55,
                 marginBottom: '1.5rem',
               }}
             >
@@ -134,4 +135,3 @@ export const ConfirmationModal = ({
 };
 
 export default ConfirmationModal;
-

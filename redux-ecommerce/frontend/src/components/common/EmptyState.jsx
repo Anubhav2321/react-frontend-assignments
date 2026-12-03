@@ -5,8 +5,8 @@ import { Link } from 'react-router-dom';
 export const EmptyState = ({
   icon: Icon = ShoppingBag,
   title = 'Nothing here yet',
-  description = 'Explore our catalog to find premium products you will love.',
-  actionText = 'Start Shopping',
+  description = 'Explore our catalog to find curated pieces you will love.',
+  actionText = 'Explore Archive',
   actionLink = '/products',
   onAction = null,
 }) => {
@@ -17,7 +17,7 @@ export const EmptyState = ({
         flexDirection: 'column',
         alignItems: 'center',
         justifyContent: 'center',
-        padding: '4rem 1.5rem',
+        padding: '4rem 1.75rem',
         textAlign: 'center',
         backgroundColor: 'var(--bg-surface)',
         borderRadius: 'var(--radius-xl)',
@@ -29,25 +29,25 @@ export const EmptyState = ({
     >
       <div
         style={{
-          width: '72px',
-          height: '72px',
-          borderRadius: '50%',
+          width: '68px',
+          height: '68px',
+          borderRadius: 'var(--radius-lg)',
           backgroundColor: 'var(--primary-50)',
+          border: '1px solid var(--border-light)',
           color: 'var(--primary-600)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          marginBottom: '1.5rem',
+          marginBottom: '1.35rem',
         }}
       >
-        <Icon size={36} strokeWidth={1.75} />
+        <Icon size={32} strokeWidth={1.75} />
       </div>
 
       <h3
+        className="editorial-title"
         style={{
-          fontSize: '1.35rem',
-          fontWeight: 700,
-          color: 'var(--text-primary)',
+          fontSize: '1.45rem',
           marginBottom: '0.5rem',
         }}
       >
@@ -56,22 +56,22 @@ export const EmptyState = ({
 
       <p
         style={{
-          fontSize: '0.95rem',
+          fontSize: '0.92rem',
           color: 'var(--text-secondary)',
           maxWidth: '400px',
           marginBottom: '1.75rem',
-          lineHeight: 1.5,
+          lineHeight: 1.55,
         }}
       >
         {description}
       </p>
 
       {onAction ? (
-        <button onClick={onAction} className="btn btn-primary btn-md">
+        <button type="button" onClick={onAction} className="btn btn-primary">
           {actionText}
         </button>
       ) : (
-        <Link to={actionLink} className="btn btn-primary btn-md">
+        <Link to={actionLink} className="btn btn-primary">
           {actionText}
         </Link>
       )}
@@ -80,4 +80,3 @@ export const EmptyState = ({
 };
 
 export default EmptyState;
-
