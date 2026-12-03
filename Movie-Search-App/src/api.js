@@ -338,7 +338,7 @@ const INITIAL_MOVIES = [
   },
   {
     imdbID: "tt17",
-    Title: "https://m.media-amazon.com/images/M/MV5BOTcxNTRhMTItN2YzNS00ODhmLWIzODUtNTFiNmU1Yzg3Njc1XkEyXkFqcGc@._V1_.jpg",
+    Title: "Pushpa: The Rise",
     Year: "2021",
     Rated: "UA",
     Released: "N/A",
@@ -1073,92 +1073,813 @@ const INITIAL_MOVIES = [
   }
 ];
 
-// We directly use the INITIAL_MOVIES array as our database.
-// This way, any changes you make to the 'Poster' links or movie details above 
-// will instantly show up in the browser without needing to clear Local Storage.
+// We directly use the INITIAL_MOVIES array as our curated local database,
+// and seamlessly blend live worldwide cinema & series lookups when searching.
 const getDatabase = () => {
   return INITIAL_MOVIES;
 };
 
-// Simulate network latency for realism
-const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+const LIVE_CACHE_KEY = 'cineglass_live_cache_v1';
+const liveRecordMap = new Map();
+const liveQueryCache = new Map();
 
-export const searchMovies = async (query = '', page = 1, category = 'All') => {
-  console.log(`[Backend System] Querying database for: "${query}", Category: ${category}, Page: ${page}...`);
-  await sleep(650); // Simulate network/DB latency
-  
+const loadLiveCache = () => {
+  if (typeof window === 'undefined') return;
+  try {
+    const raw = window.localStorage.getItem(LIVE_CACHE_KEY);
+    if (!raw) return;
+    const items = JSON.parse(raw);
+    if (Array.isArray(items)) {
+      items.forEach((item) => {
+        if (item?.imdbID) liveRecordMap.set(item.imdbID, item);
+      });
+    }
+  } catch {
+    // Ignore storage read failures
+  }
+};
+
+loadLiveCache();
+
+const persistLiveRecords = (records = []) => {
+  records.forEach((rec) => {
+    if (rec?.imdbID) liveRecordMap.set(rec.imdbID, rec);
+  });
+
+  if (typeof window === 'undefined') return;
+  try {
+    const all = Array.from(liveRecordMap.values()).slice(-120);
+    window.localStorage.setItem(LIVE_CACHE_KEY, JSON.stringify(all));
+  } catch {
+    // Ignore quota errors
+  }
+};
+
+// Simulate brief latency for local queries
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const parseYearStart = (yearStr = '') => {
+  const match = String(yearStr).match(/\d{4}/);
+  return match ? parseInt(match[0], 10) : 0;
+};
+
+const parseRating = (ratingStr = '') => {
+  const num = parseFloat(ratingStr);
+  return Number.isNaN(num) ? 0 : num;
+};
+
+const stripHtml = (html = '') =>
+  String(html)
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+const normalizeTitleKey = (title = '') =>
+  String(title)
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '');
+
+const GENRE_KEYWORDS = [
+  ['Sci-Fi', /\b(sci-fi|science fiction)\b/i],
+  ['Action', /\baction\b/i],
+  ['Adventure', /\badventure\b/i],
+  ['Animation', /\b(animated|animation|anime)\b/i],
+  ['Biography', /\b(biographical|biography|biopic)\b/i],
+  ['Comedy', /\bcomedy\b/i],
+  ['Crime', /\b(crime|gangster|heist|detective)\b/i],
+  ['Documentary', /\bdocumentary\b/i],
+  ['Drama', /\bdrama\b/i],
+  ['Family', /\bfamily\b/i],
+  ['Fantasy', /\bfantasy\b/i],
+  ['History', /\b(historical|history|period)\b/i],
+  ['Horror', /\b(horror|supernatural)\b/i],
+  ['Mystery', /\bmystery\b/i],
+  ['Romance', /\b(romance|romantic)\b/i],
+  ['Thriller', /\bthriller\b/i],
+  ['Superhero', /\bsuperhero\b/i],
+];
+
+const LANGUAGE_CUES = [
+  ['Hindi', /\bHindi(?:-language)?\b/i],
+  ['Telugu', /\bTelugu(?:-language)?\b/i],
+  ['Tamil', /\bTamil(?:-language)?\b/i],
+  ['Kannada', /\bKannada(?:-language)?\b/i],
+  ['Malayalam', /\bMalayalam(?:-language)?\b/i],
+  ['Marathi', /\bMarathi(?:-language)?\b/i],
+  ['Bengali', /\bBengali(?:-language)?\b/i],
+  ['Punjabi', /\bPunjabi(?:-language)?\b/i],
+  ['Japanese', /\bJapanese(?:-language)?\b/i],
+  ['Korean', /\bKorean(?:-language)?\b/i],
+  ['Spanish', /\bSpanish(?:-language)?\b/i],
+  ['French', /\bFrench(?:-language)?\b/i],
+  ['German', /\bGerman(?:-language)?\b/i],
+  ['Italian', /\bItalian(?:-language)?\b/i],
+  ['Mandarin', /\b(?:Mandarin|Cantonese|Chinese)(?:-language)?\b/i],
+];
+
+const COUNTRY_CUES = [
+  ['India', /\bIndian\b/i],
+  ['United States', /\bAmerican\b/i],
+  ['United Kingdom', /\bBritish\b/i],
+  ['South Korea', /\bSouth Korean\b/i],
+  ['Japan', /\bJapanese\b/i],
+  ['France', /\bFrench\b/i],
+  ['Spain', /\bSpanish\b/i],
+  ['Germany', /\bGerman\b/i],
+  ['Canada', /\bCanadian\b/i],
+  ['Australia', /\bAustralian\b/i],
+];
+
+const pickPosterFromMediaList = (items = []) => {
+  for (const item of items) {
+    const title = (item?.title || '').toLowerCase();
+    if (!/\.(jpg|jpeg|png|webp)$/.test(title)) continue;
+    if (
+      title.includes('logo') ||
+      title.includes('flag_') ||
+      title.includes('commons-') ||
+      title.includes('icon')
+    ) {
+      continue;
+    }
+    const rawSrc = item?.srcset?.[0]?.src;
+    if (rawSrc) {
+      return rawSrc.startsWith('//') ? `https:${rawSrc}` : rawSrc;
+    }
+  }
+  return 'N/A';
+};
+
+const parseWikiExtractToMovie = (page, posterUrl) => {
+  const extract = (page.extract || '').trim();
+  const lead = extract.slice(0, 480);
+
+  const cleanTitle = page.title
+    .replace(/\s*\((?:\d{4}\s+)?(?:film|movie|TV series|television series|miniseries|franchise)\)\s*$/i, '')
+    .trim();
+
+  const yearMatch = lead.match(/\b(19[2-9]\d|20[0-3]\d)\b/);
+  const year = yearMatch ? yearMatch[1] : 'N/A';
+
+  const isSeries = /\b(television series|tv series|miniseries|animated series|web series|sitcom)\b/i.test(
+    lead,
+  );
+
+  const dirMatch = extract.match(
+    /(?:directed|created|developed)\s+by\s+((?:[A-Z]\.\s*)*[A-Z][a-zA-Z'’-]+(?:\s+(?:[A-Z]\.\s*)*[A-Z][a-zA-Z'’-]+){0,3})/,
+  );
+  const director = dirMatch ? dirMatch[1].trim() : 'Unknown';
+
+  const castMatch = extract.match(/(?:stars|starring)\s+([^.;\n]{3,110})/i);
+  const actors = castMatch
+    ? castMatch[1]
+        .replace(/\s+in\s+(?:the\s+)?(?:lead|title|titular)\s+roles?.*$/i, '')
+        .replace(/\s+as\s+[^,]+/gi, '')
+        .replace(/\s+and\s+/g, ', ')
+        .trim()
+    : 'See full credits';
+
+  const genres = GENRE_KEYWORDS.filter(([, re]) => re.test(lead))
+    .map(([name]) => name)
+    .slice(0, 3);
+  if (genres.length === 0) genres.push(isSeries ? 'Drama, Series' : 'Feature Film');
+
+  const langs = LANGUAGE_CUES.filter(([, re]) => re.test(lead)).map(([name]) => name);
+  const countries = COUNTRY_CUES.filter(([, re]) => re.test(lead)).map(([name]) => name);
+
+  const sentences = extract.split(/(?<=[.!?])\s+/).filter(Boolean);
+  const plot = sentences.slice(0, 3).join(' ') || extract.slice(0, 320);
+
+  return {
+    imdbID: `wiki_${page.pageid}`,
+    Title: cleanTitle,
+    Year: year,
+    Rated: 'N/A',
+    Released: year !== 'N/A' ? year : 'N/A',
+    Runtime: 'N/A',
+    Genre: genres.join(', '),
+    Director: director,
+    Writer: director !== 'Unknown' ? director : 'N/A',
+    Actors: actors,
+    Plot: plot,
+    Language: langs.length ? langs.join(', ') : 'English',
+    Country: countries.length ? countries.join(', ') : 'International',
+    Awards: 'N/A',
+    Poster: posterUrl || 'N/A',
+    Ratings: [{ Source: 'World Cinema Index', Value: 'Archived' }],
+    imdbRating: 'N/A',
+    Type: isSeries ? 'series' : 'movie',
+    BoxOffice: 'N/A',
+    isLiveResult: true,
+    wikiTitle: page.title,
+  };
+};
+
+const scoreTitleRelevance = (title = '', query = '') => {
+  const t = normalizeTitleKey(title);
+  const q = normalizeTitleKey(query);
+  if (!t || !q) return 0;
+  if (t === q) return 100;
+  if (t.startsWith(q)) return 75;
+  if (t.includes(q)) return 50;
+  const words = query
+    .toLowerCase()
+    .split(/\s+/)
+    .filter((w) => w.length > 1);
+  const lowerT = title.toLowerCase();
+  const hits = words.filter((w) => lowerT.includes(w)).length;
+  return hits * 15;
+};
+
+const fetchWikipediaFilms = async (query, signal) => {
+  try {
+    const searchTerm = `${query} film`;
+    const url = `https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(
+      searchTerm,
+    )}&gsrlimit=8&prop=extracts&exintro=1&explaintext=1&format=json&origin=*`;
+
+    const res = await fetch(url, { signal });
+    if (!res.ok) return [];
+    const data = await res.json();
+    const pages = Object.values(data?.query?.pages || {}).sort(
+      (a, b) => (a.index || 99) - (b.index || 99),
+    );
+
+    const filmPages = pages
+      .filter((page) => {
+        const lead = (page.extract || '').slice(0, 520);
+        if (!lead || /may refer to:/i.test(lead)) return false;
+        return /\b(film|movie|cinema|television series|tv series|miniseries|directed by|box office|animated)\b/i.test(
+          lead,
+        );
+      })
+      .sort((a, b) => {
+        const scoreDiff =
+          scoreTitleRelevance(b.title.replace(/\s*\([^)]*\)$/, ''), query) -
+          scoreTitleRelevance(a.title.replace(/\s*\([^)]*\)$/, ''), query);
+        return scoreDiff !== 0 ? scoreDiff : (a.index || 99) - (b.index || 99);
+      })
+      .slice(0, 4);
+
+    const enriched = await Promise.all(
+      filmPages.map(async (page, idx) => {
+        let posterUrl = 'N/A';
+        // Fetch posters for top 3 matches to stay well below rate limits
+        if (idx < 3) {
+          try {
+            const slug = encodeURIComponent(page.title.replace(/ /g, '_'));
+            const mediaRes = await fetch(
+              `https://en.wikipedia.org/api/rest_v1/page/media-list/${slug}`,
+              { signal },
+            );
+            if (mediaRes.ok) {
+              const mediaData = await mediaRes.json();
+              posterUrl = pickPosterFromMediaList(mediaData?.items || []);
+            }
+          } catch {
+            posterUrl = 'N/A';
+          }
+        }
+        return parseWikiExtractToMovie(page, posterUrl);
+      }),
+    );
+
+    return enriched;
+  } catch {
+    return [];
+  }
+};
+
+const fetchTVMazeShows = async (query, signal) => {
+  try {
+    const res = await fetch(
+      `https://api.tvmaze.com/search/shows?q=${encodeURIComponent(query)}`,
+      { signal },
+    );
+    if (!res.ok) return [];
+    const items = await res.json();
+    if (!Array.isArray(items)) return [];
+
+    return items.slice(0, 6).map(({ show }) => {
+      const startYear = show.premiered ? show.premiered.slice(0, 4) : '';
+      const endYear = show.ended ? show.ended.slice(0, 4) : '';
+      const yearLabel = startYear
+        ? endYear && endYear !== startYear
+          ? `${startYear}–${endYear}`
+          : show.status === 'Running'
+            ? `${startYear}–`
+            : startYear
+        : 'N/A';
+
+      const runtimeMin = show.averageRuntime || show.runtime;
+      const rating = show.rating?.average ? Number(show.rating.average).toFixed(1) : 'N/A';
+
+      return {
+        imdbID: `tvm_${show.id}`,
+        Title: show.name || 'Untitled Series',
+        Year: yearLabel,
+        Rated: 'TV',
+        Released: show.premiered || 'N/A',
+        Runtime: runtimeMin ? `${runtimeMin} min` : 'N/A',
+        Genre: show.genres?.length ? show.genres.join(', ') : 'Drama, Series',
+        Director: show.network?.name || show.webChannel?.name || 'Television Network',
+        Writer: 'N/A',
+        Actors: 'Television Ensemble',
+        Plot: stripHtml(show.summary) || 'Episodic television series.',
+        Language: show.language || 'English',
+        Country:
+          show.network?.country?.name ||
+          show.webChannel?.country?.name ||
+          'International',
+        Awards: 'N/A',
+        Poster: show.image?.original || show.image?.medium || 'N/A',
+        Ratings:
+          rating !== 'N/A'
+            ? [{ Source: 'TVMaze Index', Value: `${rating}/10` }]
+            : [],
+        imdbRating: rating,
+        Type: 'series',
+        BoxOffice: 'N/A',
+        isLiveResult: true,
+      };
+    });
+  } catch {
+    return [];
+  }
+};
+
+const inFlightLiveQueries = new Map();
+
+const searchLiveCatalog = async (query, type = 'all') => {
+  const trimmed = (query || '').trim();
+  if (trimmed.length < 2) return [];
+
+  const cacheKey = `${trimmed.toLowerCase()}__${type}`;
+  if (liveQueryCache.has(cacheKey)) {
+    return liveQueryCache.get(cacheKey);
+  }
+  if (inFlightLiveQueries.has(cacheKey)) {
+    return inFlightLiveQueries.get(cacheKey);
+  }
+
+  const runPromise = (async () => {
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timeoutId = controller ? setTimeout(() => controller.abort(), 5500) : null;
+
+    try {
+      const tasks = [fetchWikipediaFilms(trimmed, controller?.signal)];
+      if (type !== 'movie') {
+        tasks.push(fetchTVMazeShows(trimmed, controller?.signal));
+      }
+
+      const [wikiResults = [], tvResults = []] = await Promise.all(tasks);
+      const combined = [...wikiResults, ...tvResults].sort((a, b) => {
+        const relDiff =
+          scoreTitleRelevance(b.Title, trimmed) - scoreTitleRelevance(a.Title, trimmed);
+        if (relDiff !== 0) return relDiff;
+        const aHasPoster = a.Poster && a.Poster !== 'N/A' ? 1 : 0;
+        const bHasPoster = b.Poster && b.Poster !== 'N/A' ? 1 : 0;
+        return bHasPoster - aHasPoster;
+      });
+      persistLiveRecords(combined);
+      liveQueryCache.set(cacheKey, combined);
+      return combined;
+    } catch {
+      return [];
+    } finally {
+      if (timeoutId) clearTimeout(timeoutId);
+      inFlightLiveQueries.delete(cacheKey);
+    }
+  })();
+
+  inFlightLiveQueries.set(cacheKey, runPromise);
+  return runPromise;
+};
+
+export const searchLiveSuggestions = async (query = '', limit = 5) => {
+  const trimmed = (query || '').trim();
+  if (trimmed.length < 2) return [];
+  const live = await searchLiveCatalog(trimmed, 'all');
+  return live.slice(0, limit);
+};
+
+const CURATED_COLLECTIONS = [
+  {
+    id: 'auteur-scale',
+    kicker: 'Programme 01',
+    title: 'Architects of Time & Scale',
+    subtitle: 'Nolan, Villeneuve & Reeves',
+    description:
+      'Large-format theatrical cinema driven by structural ambition, practical craft, and obsessive sound design.',
+    ids: ['tt4', 'tt6', 'tt10', 'tt5', 'tt8'],
+  },
+  {
+    id: 'bombay-farce',
+    kicker: 'Programme 02',
+    title: 'Bombay Ensemble Comedies',
+    subtitle: 'Priyadarshan, Neeraj Vora & Hirani',
+    description:
+      'Tightly wound farce, mistaken identities, and quotable ensemble timing from 2000s Hindi cinema.',
+    ids: ['tt7', 'tt43', 'tt48', 'tt44', 'tt42', 'tt45', 'tt47', 'tt50', 'tt51'],
+  },
+  {
+    id: 'pan-indian-action',
+    kicker: 'Programme 03',
+    title: 'High-Voltage Indian Action',
+    subtitle: 'Atlee, Prashanth Neel & Sukumar',
+    description:
+      'Mythic staging, operatic scores, and theatrical crowd-pleasers spanning Hindi, Telugu, and Kannada cinema.',
+    ids: ['tt1', 'tt2', 'tt9', 'tt17', 'tt18', 'tt19', 'tt20', 'tt25', 'tt27'],
+  },
+  {
+    id: 'series-animation',
+    kicker: 'Programme 04',
+    title: 'Cult Series & Animation',
+    subtitle: 'Episodic Thrillers & Anime',
+    description:
+      'Serialized tension and iconic animated storytelling across Japanese, Spanish, and American television.',
+    ids: ['tt34', 'tt35', 'tt37', 'tt36', 'tt38', 'tt39', 'tt40', 'tt41'],
+  },
+];
+
+const matchesEra = (yearStr, era) => {
+  if (!era || era === 'all') return true;
+  const year = parseYearStart(yearStr);
+  if (!year) return false;
+  if (era === '2020s') return year >= 2020;
+  if (era === '2010s') return year >= 2010 && year < 2020;
+  if (era === '2000s') return year >= 2000 && year < 2010;
+  if (era === 'classic') return year < 2000;
+  return true;
+};
+
+const matchesFacetFilters = (movie, { category, type, language, era, minRating }) => {
+  let matchesCategory = true;
+  if (category !== 'All') {
+    if (category === 'Bollywood') {
+      matchesCategory =
+        movie.Language.includes('Hindi') || movie.Country.includes('India');
+    } else if (category === 'Hollywood') {
+      matchesCategory =
+        movie.Language.includes('English') &&
+        (movie.Country.includes('United States') || movie.Country.includes('USA'));
+    } else {
+      matchesCategory = movie.Genre.toLowerCase().includes(category.toLowerCase());
+    }
+  }
+
+  const matchesType = type === 'all' || movie.Type === type;
+  const matchesLanguage =
+    !language ||
+    language === 'all' ||
+    movie.Language.toLowerCase().includes(language.toLowerCase());
+  const matchesYearEra = matchesEra(movie.Year, era);
+  const matchesMinRating = !minRating || parseRating(movie.imdbRating) >= Number(minRating);
+
+  return (
+    matchesCategory &&
+    matchesType &&
+    matchesLanguage &&
+    matchesYearEra &&
+    matchesMinRating
+  );
+};
+
+export const searchMovies = async (
+  query = '',
+  page = 1,
+  category = 'All',
+  {
+    sortBy = 'featured',
+    type = 'all',
+    language = 'all',
+    era = 'all',
+    minRating = 0,
+    collection = '',
+  } = {},
+) => {
   const moviesDB = getDatabase();
   const lowerQuery = (query || '').toLowerCase().trim();
-  
-  // Advanced DB search simulation
-  const results = moviesDB.filter(movie => {
-    // Search match
+  const activeCollection = collection
+    ? CURATED_COLLECTIONS.find((c) => c.id === collection)
+    : null;
+
+  const localResults = moviesDB.filter((movie) => {
+    if (activeCollection && !activeCollection.ids.includes(movie.imdbID)) {
+      return false;
+    }
+
     let matchesQuery = true;
     if (lowerQuery) {
-      matchesQuery = movie.Title.toLowerCase().includes(lowerQuery) || 
-                     movie.Genre.toLowerCase().includes(lowerQuery) ||
-                     movie.Actors.toLowerCase().includes(lowerQuery) ||
-                     movie.Director.toLowerCase().includes(lowerQuery);
+      matchesQuery =
+        movie.Title.toLowerCase().includes(lowerQuery) ||
+        movie.Genre.toLowerCase().includes(lowerQuery) ||
+        movie.Actors.toLowerCase().includes(lowerQuery) ||
+        movie.Director.toLowerCase().includes(lowerQuery) ||
+        movie.Language.toLowerCase().includes(lowerQuery) ||
+        movie.Year.toLowerCase().includes(lowerQuery);
     }
-    
-    // Category match
-    let matchesCategory = true;
-    if (category !== 'All') {
-      if (category === 'Bollywood') matchesCategory = movie.Language.includes('Hindi');
-      else if (category === 'Hollywood') matchesCategory = movie.Language.includes('English') && movie.Country.includes('United States');
-      else matchesCategory = movie.Genre.includes(category);
-    }
-    
-    return matchesQuery && matchesCategory;
+
+    return (
+      matchesQuery &&
+      matchesFacetFilters(movie, { category, type, language, era, minRating })
+    );
   });
+
+  let combinedResults = [...localResults];
+  let hasLiveMatches = false;
+
+  if (lowerQuery.length >= 2 && !activeCollection) {
+    const liveRaw = await searchLiveCatalog(query, type);
+    const localKeys = new Set(
+      localResults.map((m) => `${normalizeTitleKey(m.Title)}_${parseYearStart(m.Year)}`),
+    );
+    const localTitleKeys = new Set(localResults.map((m) => normalizeTitleKey(m.Title)));
+
+    const filteredLive = liveRaw.filter((item) => {
+      if (!matchesFacetFilters(item, { category, type, language, era, minRating })) {
+        return false;
+      }
+      const keyWithYear = `${normalizeTitleKey(item.Title)}_${parseYearStart(item.Year)}`;
+      const titleKey = normalizeTitleKey(item.Title);
+      if (localKeys.has(keyWithYear) || localTitleKeys.has(titleKey)) {
+        return false;
+      }
+      localTitleKeys.add(titleKey);
+      return true;
+    });
+
+    if (filteredLive.length > 0) {
+      hasLiveMatches = true;
+      combinedResults = [...localResults, ...filteredLive];
+    }
+  } else {
+    await sleep(160);
+  }
+
+  const sortedResults = [...combinedResults];
+  if (sortBy === 'rating') {
+    sortedResults.sort((a, b) => parseRating(b.imdbRating) - parseRating(a.imdbRating));
+  } else if (sortBy === 'newest') {
+    sortedResults.sort((a, b) => parseYearStart(b.Year) - parseYearStart(a.Year));
+  } else if (sortBy === 'title') {
+    sortedResults.sort((a, b) => a.Title.localeCompare(b.Title));
+  }
 
   const ITEMS_PER_PAGE = 10;
   const start = (page - 1) * ITEMS_PER_PAGE;
   const end = start + ITEMS_PER_PAGE;
-  const paginatedResults = results.slice(start, end);
+  const paginatedResults = sortedResults.slice(start, end);
 
   if (paginatedResults.length > 0) {
-    console.log(`[Backend System] 200 OK - Found ${results.length} results.`);
     return {
-      Response: "True",
+      Response: 'True',
       Search: paginatedResults,
-      totalResults: results.length.toString()
-    };
-  } else {
-    console.warn(`[Backend System] 404 NOT FOUND - No records matched query: ${query}`);
-    return {
-      Response: "False",
-      Error: "No movies found."
+      totalResults: sortedResults.length.toString(),
+      hasLiveMatches,
     };
   }
+
+  return {
+    Response: 'False',
+    Error: 'No titles matched your current filters.',
+  };
+};
+
+export const getInstantSuggestions = (query = '', limit = 5) => {
+  const clean = (query || '').trim().toLowerCase();
+  if (!clean) return [];
+  const moviesDB = getDatabase();
+
+  return moviesDB
+    .map((movie) => {
+      const title = movie.Title.toLowerCase();
+      let score = 0;
+      if (title.startsWith(clean)) score = 4;
+      else if (title.includes(clean)) score = 3;
+      else if (movie.Director.toLowerCase().includes(clean)) score = 2;
+      else if (
+        movie.Actors.toLowerCase().includes(clean) ||
+        movie.Genre.toLowerCase().includes(clean) ||
+        movie.Language.toLowerCase().includes(clean)
+      ) {
+        score = 1;
+      }
+      return { movie, score };
+    })
+    .filter((entry) => entry.score > 0)
+    .sort((a, b) => b.score - a.score || parseRating(b.movie.imdbRating) - parseRating(a.movie.imdbRating))
+    .slice(0, limit)
+    .map((entry) => entry.movie);
+};
+
+export const getCuratedCollections = () => {
+  const moviesDB = getDatabase();
+  return CURATED_COLLECTIONS.map((col) => {
+    const items = col.ids
+      .map((id) => moviesDB.find((m) => m.imdbID === id))
+      .filter(Boolean);
+    const totalRating = items.reduce((sum, item) => sum + parseRating(item.imdbRating), 0);
+    const avgRating = items.length ? (totalRating / items.length).toFixed(1) : '0.0';
+    return {
+      ...col,
+      count: items.length,
+      avgRating,
+      previewMovies: items.slice(0, 3),
+    };
+  });
+};
+
+export const getAllLanguages = () => {
+  const moviesDB = getDatabase();
+  const counts = new Map();
+  moviesDB.forEach((m) => {
+    (m.Language || '').split(',').forEach((lang) => {
+      const clean = lang.trim();
+      if (clean) counts.set(clean, (counts.get(clean) || 0) + 1);
+    });
+  });
+
+  return Array.from(counts.entries())
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .map(([name, count]) => ({ name, count }));
 };
 
 export const getMovieDetails = async (imdbId) => {
   if (!imdbId) return null;
-  
-  console.log(`[Backend System] Fetching record ID: ${imdbId} from database...`);
-  await sleep(450); // Simulate network/DB latency
+
+  await sleep(160);
 
   const moviesDB = getDatabase();
-  const movie = moviesDB.find(m => m.imdbID === imdbId);
+  let movie = moviesDB.find((m) => m.imdbID === imdbId);
+
+  if (!movie && liveRecordMap.has(imdbId)) {
+    movie = liveRecordMap.get(imdbId);
+  }
+
+  // Fallback recovery if user opens a bookmarked live wiki_/tvm_ URL directly
+  if (!movie && imdbId.startsWith('tvm_')) {
+    try {
+      const showId = imdbId.replace('tvm_', '');
+      const res = await fetch(`https://api.tvmaze.com/shows/${encodeURIComponent(showId)}`);
+      if (res.ok) {
+        const show = await res.json();
+        const startYear = show.premiered ? show.premiered.slice(0, 4) : 'N/A';
+        const rating = show.rating?.average ? Number(show.rating.average).toFixed(1) : 'N/A';
+        movie = {
+          imdbID: `tvm_${show.id}`,
+          Title: show.name,
+          Year: startYear,
+          Rated: 'TV',
+          Released: show.premiered || 'N/A',
+          Runtime: show.averageRuntime || show.runtime ? `${show.averageRuntime || show.runtime} min` : 'N/A',
+          Genre: show.genres?.length ? show.genres.join(', ') : 'Drama, Series',
+          Director: show.network?.name || show.webChannel?.name || 'Television Network',
+          Writer: 'N/A',
+          Actors: 'Television Ensemble',
+          Plot: stripHtml(show.summary) || 'Episodic television series.',
+          Language: show.language || 'English',
+          Country: show.network?.country?.name || 'International',
+          Awards: 'N/A',
+          Poster: show.image?.original || show.image?.medium || 'N/A',
+          Ratings: rating !== 'N/A' ? [{ Source: 'TVMaze Index', Value: `${rating}/10` }] : [],
+          imdbRating: rating,
+          Type: 'series',
+          BoxOffice: 'N/A',
+          isLiveResult: true,
+        };
+        persistLiveRecords([movie]);
+      }
+    } catch {
+      // Fall through to not found
+    }
+  }
+
+  if (!movie && imdbId.startsWith('wiki_')) {
+    try {
+      const pageId = imdbId.replace('wiki_', '');
+      const res = await fetch(
+        `https://en.wikipedia.org/w/api.php?action=query&pageids=${encodeURIComponent(
+          pageId,
+        )}&prop=extracts&exintro=1&explaintext=1&format=json&origin=*`,
+      );
+      if (res.ok) {
+        const data = await res.json();
+        const page = data?.query?.pages?.[pageId];
+        if (page && page.title) {
+          let posterUrl = 'N/A';
+          try {
+            const slug = encodeURIComponent(page.title.replace(/ /g, '_'));
+            const mediaRes = await fetch(
+              `https://en.wikipedia.org/api/rest_v1/page/media-list/${slug}`,
+            );
+            if (mediaRes.ok) {
+              const mediaData = await mediaRes.json();
+              posterUrl = pickPosterFromMediaList(mediaData?.items || []);
+            }
+          } catch {
+            posterUrl = 'N/A';
+          }
+          movie = parseWikiExtractToMovie(page, posterUrl);
+          persistLiveRecords([movie]);
+        }
+      }
+    } catch {
+      // Fall through to not found
+    }
+  }
 
   if (movie) {
-    console.log(`[Backend System] 200 OK - Record retrieved successfully.`);
     return {
-      Response: "True",
-      ...movie
-    };
-  } else {
-    console.error(`[Backend System] 500 ERROR - Record not found in database.`);
-    return {
-      Response: "False",
-      Error: "Movie not found."
+      Response: 'True',
+      ...movie,
     };
   }
+
+  return {
+    Response: 'False',
+    Error: 'Movie not found.',
+  };
 };
 
 export const getRandomMovieId = () => {
   const moviesDB = getDatabase();
   const randomIndex = Math.floor(Math.random() * moviesDB.length);
   return moviesDB[randomIndex].imdbID;
+};
+
+export const getSpotlightMovies = () => {
+  const spotlightIds = ['tt4', 'tt6', 'tt10', 'tt3', 'tt7', 'tt5'];
+  const moviesDB = getDatabase();
+  return spotlightIds
+    .map((id) => moviesDB.find((m) => m.imdbID === id))
+    .filter(Boolean);
+};
+
+export const getRelatedMovies = (movie, limit = 4) => {
+  if (!movie) return [];
+  const moviesDB = getDatabase();
+  const genres = (movie.Genre || '')
+    .split(',')
+    .map((g) => g.trim().toLowerCase())
+    .filter(Boolean);
+
+  return moviesDB
+    .filter((candidate) => candidate.imdbID !== movie.imdbID)
+    .map((candidate) => {
+      const candidateGenres = (candidate.Genre || '')
+        .split(',')
+        .map((g) => g.trim().toLowerCase());
+      const sharedGenres = genres.filter((g) => candidateGenres.includes(g)).length;
+      const sameDirector =
+        movie.Director &&
+        movie.Director !== 'Unknown' &&
+        candidate.Director === movie.Director
+          ? 2
+          : 0;
+      const sameLanguage = candidate.Language === movie.Language ? 1 : 0;
+      const score = sharedGenres * 2 + sameDirector + sameLanguage;
+      return { candidate, score };
+    })
+    .filter((entry) => entry.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, limit)
+    .map((entry) => entry.candidate);
+};
+
+export const getCatalogStats = () => {
+  const moviesDB = getDatabase();
+  const languages = new Set();
+  const years = [];
+  let ratingSum = 0;
+  let ratedCount = 0;
+
+  moviesDB.forEach((m) => {
+    (m.Language || '').split(',').forEach((lang) => {
+      const clean = lang.trim();
+      if (clean) languages.add(clean);
+    });
+    const yr = parseYearStart(m.Year);
+    if (yr) years.push(yr);
+    const r = parseRating(m.imdbRating);
+    if (r > 0) {
+      ratingSum += r;
+      ratedCount += 1;
+    }
+  });
+
+  const sortedByRating = [...moviesDB].sort(
+    (a, b) => parseRating(b.imdbRating) - parseRating(a.imdbRating),
+  );
+
+  return {
+    totalTitles: moviesDB.length,
+    seriesCount: moviesDB.filter((m) => m.Type === 'series').length,
+    movieCount: moviesDB.filter((m) => m.Type === 'movie').length,
+    languageCount: languages.size,
+    avgRating: ratedCount ? (ratingSum / ratedCount).toFixed(1) : '0.0',
+    minYear: years.length ? Math.min(...years) : 1992,
+    maxYear: years.length ? Math.max(...years) : 2026,
+    topRatedTitle: sortedByRating[0] || null,
+  };
 };
