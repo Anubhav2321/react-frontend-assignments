@@ -1,16 +1,26 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { ShoppingBag, Check } from 'lucide-react';
+import { ShoppingBag, Check, Heart } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { useAppDispatch } from '../../app/hooks.js';
+import { useAppDispatch, useAppSelector } from '../../app/hooks.js';
 import { addToCart } from '../../features/cart/cartSlice.js';
+import { toggleWishlist } from '../../features/preferences/preferencesSlice.js';
 import PriceDisplay from '../common/PriceDisplay.jsx';
 import RatingStars from '../common/RatingStars.jsx';
 import SafeImage from '../common/SafeImage.jsx';
+import { soundEffects } from '../../utils/soundEffects.js';
+
+const EMPTY_WISHLIST = [];
 
 export const ProductCard = ({ product }) => {
   const dispatch = useAppDispatch();
   const [added, setAdded] = React.useState(false);
+
+  // Stable fallback reference prevents React-Redux selector rerender warnings
+  const isWishlisted = useAppSelector((state) => {
+    const wishlist = state.preferences?.wishlist ?? EMPTY_WISHLIST;
+    return wishlist.some((item) => item.id === product.id);
+  });
 
   const handleAddToCart = (e) => {
     e.preventDefault();
@@ -18,14 +28,23 @@ export const ProductCard = ({ product }) => {
 
     dispatch(addToCart({ product, quantity: 1 }));
     setAdded(true);
-    toast.success(`Added ${product.title.slice(0, 24)}... to cart!`, {
-      icon: '🛍️',
-      duration: 2500,
+    toast.success(`Added ${product.title.slice(0, 28)}... to bag`, {
+      duration: 2400,
     });
 
     setTimeout(() => {
       setAdded(false);
     }, 1500);
+  };
+
+  const handleToggleWishlist = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    soundEffects.playSelectClick();
+    dispatch(toggleWishlist(product));
+    toast.success(isWishlisted ? 'Removed from saved list' : 'Saved to wishlist', {
+      duration: 1800,
+    });
   };
 
   return (
@@ -37,30 +56,56 @@ export const ProductCard = ({ product }) => {
         height: '100%',
         overflow: 'hidden',
         position: 'relative',
-        transition: 'transform 0.2s ease, box-shadow 0.2s ease',
       }}
     >
-      {/* Category Pill Tag */}
+      {/* Editorial Specimen Header Bar */}
       <div
         style={{
-          position: 'absolute',
-          top: '0.85rem',
-          left: '0.85rem',
-          zIndex: 2,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          padding: '0.6rem 0.9rem',
+          borderBottom: '1px solid var(--border-light)',
+          backgroundColor: 'var(--bg-subtle)',
+          gap: '0.5rem',
         }}
       >
         <span className="badge badge-primary">{product.category}</span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+          <span className="font-mono" style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 600 }}>
+            #{String(product.id).padStart(3, '0')}
+          </span>
+          <button
+            type="button"
+            onClick={handleToggleWishlist}
+            aria-label={isWishlisted ? `Remove ${product.title} from wishlist` : `Save ${product.title} to wishlist`}
+            title={isWishlisted ? 'Remove from wishlist' : 'Save piece'}
+            style={{
+              width: '26px',
+              height: '26px',
+              borderRadius: 'var(--radius-sm)',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: isWishlisted ? 'var(--accent-copper)' : 'var(--text-muted)',
+              backgroundColor: isWishlisted ? 'var(--accent-copper-bg)' : 'transparent',
+              transition: 'all 0.15s ease',
+            }}
+          >
+            <Heart size={14} fill={isWishlisted ? 'currentColor' : 'none'} />
+          </button>
+        </div>
       </div>
 
-      {/* Image Container */}
+      {/* Gallery Matte Image Container */}
       <Link
         to={`/products/${product.id}`}
         style={{
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          height: '240px',
-          padding: '1.75rem',
+          height: '235px',
+          padding: '1.6rem',
           backgroundColor: '#ffffff',
           borderBottom: '1px solid var(--border-light)',
           overflow: 'hidden',
@@ -75,7 +120,7 @@ export const ProductCard = ({ product }) => {
             maxHeight: '100%',
             maxWidth: '100%',
             objectFit: 'contain',
-            transition: 'transform 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
+            transition: 'transform 0.35s cubic-bezier(0.22, 1, 0.36, 1)',
           }}
           onMouseEnter={(e) => {
             e.currentTarget.style.transform = 'scale(1.06)';
@@ -89,7 +134,7 @@ export const ProductCard = ({ product }) => {
       {/* Card Body */}
       <div
         style={{
-          padding: '1.25rem',
+          padding: '1.15rem 1.25rem 1.25rem',
           display: 'flex',
           flexDirection: 'column',
           flex: 1,
@@ -98,17 +143,15 @@ export const ProductCard = ({ product }) => {
         }}
       >
         <div>
-          {/* Rating */}
-          <div style={{ marginBottom: '0.4rem' }}>
+          <div style={{ marginBottom: '0.45rem' }}>
             <RatingStars rate={product.rating?.rate} count={product.rating?.count} size={14} />
           </div>
 
-          {/* Title */}
           <h3
             style={{
-              fontSize: '0.975rem',
-              fontWeight: 600,
-              lineHeight: 1.4,
+              fontSize: '0.96rem',
+              fontWeight: 700,
+              lineHeight: 1.42,
               color: 'var(--text-primary)',
               display: '-webkit-box',
               WebkitLineClamp: 2,
@@ -119,7 +162,7 @@ export const ProductCard = ({ product }) => {
             <Link
               to={`/products/${product.id}`}
               style={{ color: 'inherit', transition: 'color 0.15s ease' }}
-              onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--primary-600)')}
+              onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--accent-copper)')}
               onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--text-primary)')}
             >
               {product.title}
@@ -127,13 +170,14 @@ export const ProductCard = ({ product }) => {
           </h3>
         </div>
 
-        {/* Footer info: Price & Add button */}
+        {/* Valuation & Action Footer */}
         <div
           style={{
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            paddingTop: '0.5rem',
+            gap: '0.75rem',
+            paddingTop: '0.75rem',
             borderTop: '1px solid var(--border-light)',
           }}
         >
@@ -144,20 +188,20 @@ export const ProductCard = ({ product }) => {
             onClick={handleAddToCart}
             className={`btn btn-sm ${added ? 'btn-secondary' : 'btn-primary'}`}
             style={{
-              minWidth: '105px',
-              backgroundColor: added ? '#ecfdf5' : undefined,
-              borderColor: added ? '#a7f3d0' : undefined,
-              color: added ? '#065f46' : undefined,
+              minWidth: '112px',
+              backgroundColor: added ? 'var(--success-bg)' : undefined,
+              borderColor: added ? 'var(--success-border)' : undefined,
+              color: added ? 'var(--success-text)' : undefined,
             }}
             aria-label={`Add ${product.title} to cart`}
           >
             {added ? (
               <>
-                <Check size={15} /> Added
+                <Check size={14} /> Added
               </>
             ) : (
               <>
-                <ShoppingBag size={15} /> Add to Cart
+                <ShoppingBag size={14} /> Add to Cart
               </>
             )}
           </button>
@@ -168,4 +212,3 @@ export const ProductCard = ({ product }) => {
 };
 
 export default ProductCard;
-

@@ -9,47 +9,46 @@ export const MainLayout = () => {
     <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
       <Toaster
         position="top-right"
-        gutter={12}
+        gutter={10}
         containerStyle={{
-          top: 24,
-          right: 24,
+          top: 20,
+          right: 20,
         }}
         toastOptions={{
-          duration: 3800,
+          duration: 3500,
           className: 'custom-toast',
           style: {
             background: 'var(--bg-surface)',
             color: 'var(--text-primary)',
-            border: '1.5px solid var(--border-medium)',
-            boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.15), 0 8px 10px -6px rgba(0, 0, 0, 0.1)',
-            borderRadius: '16px',
-            padding: '12px 18px',
-            fontSize: '0.925rem',
+            border: '1px solid var(--border-medium)',
+            boxShadow: 'var(--shadow-lg)',
+            borderRadius: 'var(--radius-lg)',
+            padding: '12px 16px',
+            fontSize: '0.875rem',
             fontWeight: 600,
-            backdropFilter: 'blur(12px)',
           },
           success: {
             style: {
-              borderLeft: '4.5px solid #10b981',
+              borderLeft: '4px solid var(--primary-600)',
             },
             iconTheme: {
-              primary: '#10b981',
-              secondary: '#ffffff',
+              primary: '#123c33',
+              secondary: '#fffdf8',
             },
           },
           error: {
             style: {
-              borderLeft: '4.5px solid #ef4444',
+              borderLeft: '4px solid var(--danger-text)',
             },
             iconTheme: {
-              primary: '#ef4444',
-              secondary: '#ffffff',
+              primary: '#8c1d18',
+              secondary: '#fffdf8',
             },
           },
         }}
       />
       <Header />
-      <main style={{ flex: 1, paddingBottom: '3rem' }}>
+      <main style={{ flex: 1, paddingBottom: '4rem' }}>
         <Outlet />
       </main>
       <Footer />
