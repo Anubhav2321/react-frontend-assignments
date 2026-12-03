@@ -1,72 +1,95 @@
 import React from 'react';
 import { Card, CardContent, Typography, Box } from '@mui/material';
-import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward';
-import ArrowDownwardIcon from '@mui/icons-material/ArrowDownward';
+import { alpha } from '@mui/material/styles';
+import TrendingUpRoundedIcon from '@mui/icons-material/TrendingUpRounded';
 
-const StatCard = ({ title, value, change, comparisonText, icon, accentColor, isPositive }) => {
+const StatCard = ({ title, value, badge, comparisonText, icon, accentColor, tone = 'positive' }) => {
+  const badgeBg =
+    tone === 'positive'
+      ? alpha('#0f766e', 0.1)
+      : alpha(accentColor, 0.1);
+
+  const badgeColor = tone === 'positive' ? '#0f766e' : accentColor;
+
   return (
-    <Card sx={{ 
-      height: '100%',
-      position: 'relative',
-      overflow: 'hidden',
-      '&:hover': {
-        transform: 'translateY(-6px)',
-        boxShadow: `0 20px 40px -10px rgba(0,0,0,0.5), 0 0 0 1px ${accentColor}40`,
-        '& .icon-box': {
-          background: `${accentColor}20`,
-          color: accentColor,
-        }
-      }
-    }}>
-      <Box sx={{
-        position: 'absolute',
-        top: 0,
-        left: 0,
-        width: '4px',
+    <Card
+      sx={{
         height: '100%',
-        backgroundColor: accentColor,
-      }} />
-      <CardContent sx={{ p: { xs: 2, sm: 3 } }}>
-        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 2 }}>
-          <Typography variant="body2" sx={{ color: 'text.secondary', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+        position: 'relative',
+        overflow: 'hidden',
+        '&:hover': {
+          transform: 'translateY(-3px)',
+          background: 'linear-gradient(155deg, rgba(255, 255, 255, 0.82) 0%, rgba(255, 255, 255, 0.58) 100%)',
+          boxShadow:
+            '0 18px 36px -10px rgba(15, 23, 42, 0.1), 0 4px 10px -2px rgba(15, 23, 42, 0.05), inset 0 1px 0 #ffffff',
+        },
+      }}
+    >
+      <CardContent sx={{ p: { xs: 2.25, sm: 2.75 }, '&:last-child': { pb: { xs: 2.25, sm: 2.75 } } }}>
+        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
+          <Typography
+            variant="caption"
+            sx={{
+              color: 'text.secondary',
+              fontWeight: 600,
+              textTransform: 'uppercase',
+              letterSpacing: '0.07em',
+              fontSize: '0.72rem',
+            }}
+          >
             {title}
           </Typography>
-          <Box className="icon-box" sx={{ 
-            p: 1, 
-            borderRadius: '12px', 
-            background: 'rgba(255,255,255,0.05)',
-            color: 'text.secondary',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            transition: 'all 0.3s ease'
-          }}>
+          <Box
+            sx={{
+              width: 36,
+              height: 36,
+              borderRadius: '12px',
+              background: alpha(accentColor, 0.1),
+              border: '1px solid rgba(255, 255, 255, 0.8)',
+              boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.85)',
+              color: accentColor,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
             {icon}
           </Box>
         </Box>
-        
-        <Typography variant="h4" sx={{ mb: 2, color: 'text.primary' }}>
+
+        <Typography
+          variant="h4"
+          className="tabular-nums"
+          sx={{
+            mb: 1.75,
+            color: 'text.primary',
+            fontSize: { xs: '1.65rem', sm: '1.9rem' },
+            lineHeight: 1.15,
+          }}
+        >
           {value}
         </Typography>
 
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-          <Box sx={{ 
-            display: 'flex', 
-            alignItems: 'center', 
-            gap: 0.5,
-            color: isPositive ? 'success.main' : (isPositive === false ? 'error.main' : 'text.secondary'),
-            bgcolor: isPositive ? 'success.main' + '15' : (isPositive === false ? 'error.main' + '15' : 'rgba(255,255,255,0.05)'),
-            px: 1,
-            py: 0.25,
-            borderRadius: '4px',
-            fontSize: '0.8rem',
-            fontWeight: 600
-          }}>
-            {isPositive && <ArrowUpwardIcon sx={{ fontSize: 14 }} />}
-            {isPositive === false && <ArrowDownwardIcon sx={{ fontSize: 14 }} />}
-            {change}
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+          <Box
+            className="tabular-nums"
+            sx={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 0.5,
+              color: badgeColor,
+              bgcolor: badgeBg,
+              px: 1.1,
+              py: 0.35,
+              borderRadius: '9999px',
+              fontSize: '0.75rem',
+              fontWeight: 600,
+            }}
+          >
+            {tone === 'positive' && <TrendingUpRoundedIcon sx={{ fontSize: 13 }} />}
+            {badge}
           </Box>
-          <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+          <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 500 }}>
             {comparisonText}
           </Typography>
         </Box>
