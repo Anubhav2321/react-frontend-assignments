@@ -83,7 +83,7 @@ export const RegisterPage = () => {
         })
       ).unwrap();
 
-      toast.success('Account created successfully! Welcome to ShopSphere.');
+      toast.success('Account created successfully. Welcome to ShopSphere.');
       navigate('/account', { replace: true });
     } catch (err) {
       // Error handled via Redux state
@@ -97,7 +97,7 @@ export const RegisterPage = () => {
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        padding: '3rem 1rem',
+        padding: '3.5rem 1rem',
         minHeight: '75vh',
       }}
     >
@@ -105,16 +105,18 @@ export const RegisterPage = () => {
         className="card"
         style={{
           width: '100%',
-          maxWidth: '460px',
+          maxWidth: '470px',
           padding: '2.5rem',
+          borderRadius: 'var(--radius-xl)',
         }}
       >
-        <div style={{ textAlign: 'center', marginBottom: '2rem' }}>
-          <h1 style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '0.4rem' }}>
+        <div style={{ textAlign: 'center', marginBottom: '2rem', borderBottom: '1px solid var(--border-light)', paddingBottom: '1.25rem' }}>
+          <span className="editorial-kicker">PATRON MEMBERSHIP</span>
+          <h1 className="editorial-title" style={{ fontSize: '1.9rem', marginTop: '0.35rem', marginBottom: '0.35rem' }}>
             Create an Account
           </h1>
-          <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
-            Join ShopSphere for exclusive orders and rewards
+          <p style={{ color: 'var(--text-secondary)', fontSize: '0.88rem' }}>
+            Register for saved order history and express checkout
           </p>
         </div>
 
@@ -139,17 +141,16 @@ export const RegisterPage = () => {
         )}
 
         <form onSubmit={handleSubmit}>
-          {/* Full Name */}
           <div className="form-group">
             <label className="form-label" htmlFor="register-name">
               Full Name
             </label>
             <div style={{ position: 'relative' }}>
               <User
-                size={18}
+                size={16}
                 style={{
                   position: 'absolute',
-                  left: '0.85rem',
+                  left: '0.9rem',
                   top: '50%',
                   transform: 'translateY(-50%)',
                   color: 'var(--text-muted)',
@@ -170,17 +171,16 @@ export const RegisterPage = () => {
             {clientErrors.name && <p className="form-error">{clientErrors.name}</p>}
           </div>
 
-          {/* Email */}
           <div className="form-group">
             <label className="form-label" htmlFor="register-email">
               Email Address
             </label>
             <div style={{ position: 'relative' }}>
               <Mail
-                size={18}
+                size={16}
                 style={{
                   position: 'absolute',
-                  left: '0.85rem',
+                  left: '0.9rem',
                   top: '50%',
                   transform: 'translateY(-50%)',
                   color: 'var(--text-muted)',
@@ -201,17 +201,16 @@ export const RegisterPage = () => {
             {clientErrors.email && <p className="form-error">{clientErrors.email}</p>}
           </div>
 
-          {/* Password */}
           <div className="form-group">
             <label className="form-label" htmlFor="register-password">
               Password
             </label>
             <div style={{ position: 'relative' }}>
               <Lock
-                size={18}
+                size={16}
                 style={{
                   position: 'absolute',
-                  left: '0.85rem',
+                  left: '0.9rem',
                   top: '50%',
                   transform: 'translateY(-50%)',
                   color: 'var(--text-muted)',
@@ -240,23 +239,22 @@ export const RegisterPage = () => {
                 }}
                 aria-label={showPassword ? 'Hide password' : 'Show password'}
               >
-                {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
               </button>
             </div>
             {clientErrors.password && <p className="form-error">{clientErrors.password}</p>}
           </div>
 
-          {/* Confirm Password */}
           <div className="form-group">
             <label className="form-label" htmlFor="register-confirm-password">
               Confirm Password
             </label>
             <div style={{ position: 'relative' }}>
               <Lock
-                size={18}
+                size={16}
                 style={{
                   position: 'absolute',
-                  left: '0.85rem',
+                  left: '0.9rem',
                   top: '50%',
                   transform: 'translateY(-50%)',
                   color: 'var(--text-muted)',
@@ -283,17 +281,17 @@ export const RegisterPage = () => {
             type="submit"
             disabled={status === 'loading'}
             className="btn btn-primary btn-lg"
-            style={{ width: '100%', marginTop: '0.75rem' }}
+            style={{ width: '100%', marginTop: '0.5rem' }}
           >
             {status === 'loading' ? (
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}>
-                <span className="spinner" style={{ width: '1.2rem', height: '1.2rem', borderWidth: '2px' }} />
+                <span className="spinner" style={{ width: '1.15rem', height: '1.15rem', borderWidth: '2px' }} />
                 <span>Creating Account...</span>
               </span>
             ) : (
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}>
                 <span>Create Account</span>
-                <ArrowRight size={18} />
+                <ArrowRight size={17} />
               </span>
             )}
           </button>
@@ -301,16 +299,16 @@ export const RegisterPage = () => {
 
         <div
           style={{
-            marginTop: '2rem',
-            paddingTop: '1.5rem',
+            marginTop: '1.85rem',
+            paddingTop: '1.35rem',
             borderTop: '1px solid var(--border-light)',
             textAlign: 'center',
-            fontSize: '0.9rem',
+            fontSize: '0.88rem',
             color: 'var(--text-secondary)',
           }}
         >
-          <span>Already have an account? </span>
-          <Link to="/login" style={{ fontWeight: 600, color: 'var(--primary-600)' }}>
+          <span>Already registered? </span>
+          <Link to="/login" style={{ fontWeight: 700, color: 'var(--accent-copper)' }}>
             Sign In
           </Link>
         </div>
@@ -320,4 +318,3 @@ export const RegisterPage = () => {
 };
 
 export default RegisterPage;
-

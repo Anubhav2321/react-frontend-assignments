@@ -1,17 +1,19 @@
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import {
-  Truck,
-  AlertCircle,
-} from 'lucide-react';
+import { Truck, AlertCircle, Check, Tag, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAppDispatch, useAppSelector } from '../app/hooks.js';
 import {
+  PROMO_CODES,
   selectCartItems,
   selectCartSubtotal,
+  selectCartDiscount,
+  selectAppliedCoupon,
   selectCartEstimatedShipping,
   selectCartEstimatedTax,
   selectCartEstimatedTotal,
+  applyCoupon,
+  removeCoupon,
   clearCart,
 } from '../features/cart/cartSlice.js';
 import { selectCurrentUser } from '../features/auth/authSlice.js';
@@ -32,6 +34,8 @@ export const CheckoutPage = () => {
   const user = useAppSelector(selectCurrentUser);
   const cartItems = useAppSelector(selectCartItems);
   const subtotal = useAppSelector(selectCartSubtotal);
+  const discount = useAppSelector(selectCartDiscount);
+  const appliedCoupon = useAppSelector(selectAppliedCoupon);
   const shipping = useAppSelector(selectCartEstimatedShipping);
   const tax = useAppSelector(selectCartEstimatedTax);
   const estimatedTotal = useAppSelector(selectCartEstimatedTotal);
@@ -50,9 +54,12 @@ export const CheckoutPage = () => {
   });
 
   const [formErrors, setFormErrors] = useState({});
+  const [addressConfirmed, setAddressConfirmed] = useState(false);
+  const [couponInput, setCouponInput] = useState('');
 
   const handleInputChange = (e) => {
     setShippingForm({ ...shippingForm, [e.target.name]: e.target.value });
+    setAddressConfirmed(false);
     if (formErrors[e.target.name]) {
       setFormErrors({ ...formErrors, [e.target.name]: null });
     }
@@ -65,19 +72,46 @@ export const CheckoutPage = () => {
     if (!shippingForm.city.trim()) errors.city = 'City is required';
     if (!shippingForm.state.trim()) errors.state = 'State is required';
     if (!shippingForm.postalCode.trim()) errors.postalCode = 'PIN code is required';
-    if (!shippingForm.phone.trim()) errors.phone = 'Contact 10-digit phone number is required';
+    if (!shippingForm.phone.trim()) errors.phone = '10-digit mobile number is required';
     setFormErrors(errors);
     return Object.keys(errors).length === 0;
   };
 
-  const handlePaymentSuccess = async (paymentMethodName) => {
+  const handleConfirmAddress = (e) => {
+    e.preventDefault();
+    if (validate()) {
+      setAddressConfirmed(true);
+      toast.success('Step 1 completed: Delivery address confirmed.');
+    } else {
+      toast.error('Please fill all required address fields');
+    }
+  };
+
+  const handleApplyCoupon = (e) => {
+    e.preventDefault();
+    const code = couponInput.trim().toUpperCase();
+    const promo = PROMO_CODES[code];
+    if (!promo) {
+      toast.error('Invalid promo code. Try ATELIER15, WELCOME500, or UPI50.');
+      return;
+    }
+    if (subtotal < promo.minOrder) {
+      toast.error(`${code} requires minimum subtotal of ₹${promo.minOrder}.`);
+      return;
+    }
+    dispatch(applyCoupon(code));
+    setCouponInput('');
+    toast.success(`Privilege code ${code} applied.`);
+  };
+
+  const handlePaymentSuccess = async (paymentMethodName, utrRef) => {
     if (!validate()) {
-      toast.error('Please complete your shipping address before paying');
+      toast.error('Please complete your delivery address before completing payment');
       return;
     }
 
     if (cartItems.length === 0) {
-      toast.error('Your cart is empty');
+      toast.error('Your shopping bag is empty');
       navigate('/products');
       return;
     }
@@ -91,16 +125,18 @@ export const CheckoutPage = () => {
           price: item.price,
           image: item.image,
           category: item.category,
+          ...(item.variant ? { variant: item.variant } : {}),
         })),
         shippingAddress: shippingForm,
         paymentMethod: paymentMethodName || 'UPI (Google Pay)',
+        couponCode: appliedCoupon,
+        transactionRef: utrRef,
       };
 
       const createdOrder = await dispatch(createOrder(payload)).unwrap();
 
-      // On successful backend order creation:
       dispatch(clearCart());
-      toast.success('Order placed successfully!', { icon: '🎉' });
+      toast.success('Order confirmed and recorded.');
       navigate('/order-confirmation', { state: { order: createdOrder } });
     } catch (err) {
       toast.error(err || 'Failed to place order');
@@ -110,8 +146,8 @@ export const CheckoutPage = () => {
   if (cartItems.length === 0) {
     return (
       <div className="container" style={{ padding: '4rem 1rem', textAlign: 'center' }}>
-        <h2 style={{ fontSize: '1.5rem', fontWeight: 700, marginBottom: '1rem' }}>
-          Your cart is currently empty
+        <h2 className="editorial-title" style={{ fontSize: '1.6rem', marginBottom: '1rem' }}>
+          Your shopping bag is currently empty
         </h2>
         <Link to="/products" className="btn btn-primary">
           Return to Catalog
@@ -120,18 +156,93 @@ export const CheckoutPage = () => {
     );
   }
 
+  const addressIsComplete =
+    shippingForm.fullName.trim() &&
+    shippingForm.street.trim() &&
+    shippingForm.city.trim() &&
+    shippingForm.postalCode.trim() &&
+    shippingForm.phone.trim();
+
+  const checkoutSteps = [
+    { num: '01', label: 'Delivery Address', done: addressConfirmed || Boolean(addressIsComplete), active: !addressConfirmed },
+    { num: '02', label: 'Settlement & Offers', done: createStatus === 'succeeded', active: Boolean(addressIsComplete) },
+    { num: '03', label: 'Bank Authorization', done: createStatus === 'succeeded', active: createStatus === 'loading' },
+    { num: '04', label: 'Dispatch Receipt', done: createStatus === 'succeeded', active: false },
+  ];
+
   return (
     <div className="container" style={{ paddingBottom: '4rem' }}>
       <Breadcrumbs
         items={[
-          { label: 'Cart', path: '/cart' },
+          { label: 'Shopping Bag', path: '/cart' },
           { label: 'Checkout' },
         ]}
       />
 
-      <h1 style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '2rem' }}>
-        Express Checkout
-      </h1>
+      <div style={{ marginBottom: '1.75rem', borderBottom: '1px solid var(--border-light)', paddingBottom: '1rem' }}>
+        <span className="editorial-kicker">DISPATCH & SETTLEMENT</span>
+        <h1 className="editorial-title" style={{ fontSize: '2.1rem', marginTop: '0.25rem' }}>
+          Express Checkout
+        </h1>
+      </div>
+
+      {/* 4-Step Checkout Progress Bar */}
+      <div
+        className="checkout-stepper-grid"
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(4, 1fr)',
+          gap: '0.75rem',
+          marginBottom: '2rem',
+          padding: '1rem 1.25rem',
+          backgroundColor: 'var(--bg-surface)',
+          border: '1px solid var(--border-medium)',
+          borderRadius: 'var(--radius-lg)',
+        }}
+      >
+        {checkoutSteps.map((s) => (
+          <div
+            key={s.num}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.6rem',
+              color: s.done ? 'var(--success-text)' : s.active ? 'var(--primary-600)' : 'var(--text-muted)',
+              fontWeight: s.active || s.done ? 700 : 500,
+              fontSize: '0.84rem',
+            }}
+          >
+            <span
+              className="font-mono"
+              style={{
+                width: '26px',
+                height: '26px',
+                borderRadius: '50%',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontSize: '0.72rem',
+                backgroundColor: s.done
+                  ? 'var(--success-bg)'
+                  : s.active
+                  ? 'var(--primary-600)'
+                  : 'var(--bg-subtle)',
+                color: s.done ? 'var(--success-text)' : s.active ? '#fffdf8' : 'var(--text-muted)',
+                border: '1px solid',
+                borderColor: s.done
+                  ? 'var(--success-border)'
+                  : s.active
+                  ? 'var(--primary-600)'
+                  : 'var(--border-medium)',
+                flexShrink: 0,
+              }}
+            >
+              {s.done ? <Check size={13} strokeWidth={3} /> : s.num}
+            </span>
+            <span>{s.label}</span>
+          </div>
+        ))}
+      </div>
 
       {orderError && (
         <div
@@ -161,23 +272,42 @@ export const CheckoutPage = () => {
         }}
         className="checkout-layout"
       >
-        {/* Left Column: Shipping Address & Real Payment UI */}
+        {/* Left Column: Step 1 Delivery Address & Step 2 Payment Gateway */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
-          {/* Shipping Address Section */}
-          <div
+          <form
+            onSubmit={handleConfirmAddress}
             className="card"
             style={{
               padding: '2rem',
               display: 'flex',
               flexDirection: 'column',
-              gap: '1.25rem',
+              gap: '1.15rem',
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', borderBottom: '1px solid var(--border-light)', paddingBottom: '1rem' }}>
-              <Truck size={22} color="var(--primary-600)" />
-              <h2 style={{ fontSize: '1.25rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-                1. Delivery Address
-              </h2>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid var(--border-light)', paddingBottom: '1rem', flexWrap: 'wrap', gap: '0.5rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+                <div
+                  style={{
+                    width: '36px',
+                    height: '36px',
+                    borderRadius: 'var(--radius-md)',
+                    backgroundColor: 'var(--primary-50)',
+                    border: '1px solid var(--border-light)',
+                    color: 'var(--primary-600)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Truck size={19} />
+                </div>
+                <h2 className="editorial-title" style={{ fontSize: '1.25rem' }}>
+                  1. Delivery Address
+                </h2>
+              </div>
+              {addressConfirmed && (
+                <span className="badge badge-success">Verified</span>
+              )}
             </div>
 
             <div className="form-group">
@@ -258,7 +388,7 @@ export const CheckoutPage = () => {
                   placeholder="e.g. 400001"
                   value={shippingForm.postalCode}
                   onChange={handleInputChange}
-                  className="form-input"
+                  className="form-input font-mono"
                 />
                 {formErrors.postalCode && <p className="form-error">{formErrors.postalCode}</p>}
               </div>
@@ -285,7 +415,7 @@ export const CheckoutPage = () => {
 
             <div className="form-group">
               <label className="form-label" htmlFor="ship-phone">
-                Mobile Number (for delivery updates) *
+                Mobile Number (for courier alerts) *
               </label>
               <input
                 id="ship-phone"
@@ -294,13 +424,18 @@ export const CheckoutPage = () => {
                 placeholder="+91 98765 43210"
                 value={shippingForm.phone}
                 onChange={handleInputChange}
-                className="form-input"
+                className="form-input font-mono"
               />
               {formErrors.phone && <p className="form-error">{formErrors.phone}</p>}
             </div>
-          </div>
 
-          {/* Real Payment UI Component with Sound & Animation */}
+            <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+              <button type="submit" className="btn btn-secondary btn-sm">
+                <Check size={14} /> Confirm Delivery Address
+              </button>
+            </div>
+          </form>
+
           <RealPaymentUI
             amount={estimatedTotal}
             onPaymentComplete={handlePaymentSuccess}
@@ -308,7 +443,7 @@ export const CheckoutPage = () => {
           />
         </div>
 
-        {/* Right Column: Order Review Panel */}
+        {/* Right Column: Order Review Panel & Promo Code */}
         <aside
           className="card"
           style={{
@@ -317,21 +452,26 @@ export const CheckoutPage = () => {
             flexDirection: 'column',
             gap: '1.25rem',
             position: 'sticky',
-            top: 'calc(var(--header-height) + 1.5rem)',
+            top: 'calc(var(--header-height) + 4rem)',
           }}
         >
-          <h3 style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-            Review Items ({cartItems.length})
-          </h3>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid var(--border-light)', paddingBottom: '0.85rem' }}>
+            <h3 className="editorial-title" style={{ fontSize: '1.2rem' }}>
+              Order Summary
+            </h3>
+            <span className="font-mono" style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+              {cartItems.length} {cartItems.length === 1 ? 'ITEM' : 'ITEMS'}
+            </span>
+          </div>
 
           <div
             style={{
-              maxHeight: '260px',
+              maxHeight: '240px',
               overflowY: 'auto',
               display: 'flex',
               flexDirection: 'column',
-              gap: '0.75rem',
-              paddingRight: '0.5rem',
+              gap: '0.85rem',
+              paddingRight: '0.35rem',
             }}
           >
             {cartItems.map((item) => (
@@ -341,12 +481,12 @@ export const CheckoutPage = () => {
                   alt={item.title}
                   category={item.category}
                   style={{
-                    width: '44px',
-                    height: '44px',
+                    width: '48px',
+                    height: '48px',
                     objectFit: 'contain',
                     borderRadius: 'var(--radius-sm)',
                     backgroundColor: '#ffffff',
-                    padding: '2px',
+                    padding: '4px',
                     border: '1px solid var(--border-light)',
                     flexShrink: 0,
                   }}
@@ -364,7 +504,7 @@ export const CheckoutPage = () => {
                   >
                     {item.title}
                   </p>
-                  <p style={{ fontSize: '0.775rem', color: 'var(--text-muted)' }}>
+                  <p className="font-mono" style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
                     Qty: {item.quantity} × ₹{item.price.toFixed(2)}
                   </p>
                 </div>
@@ -373,17 +513,81 @@ export const CheckoutPage = () => {
             ))}
           </div>
 
-          <div style={{ borderTop: '1px solid var(--border-light)', paddingTop: '1rem', display: 'flex', flexDirection: 'column', gap: '0.6rem', fontSize: '0.9rem' }}>
+          {/* Promo Code inside Checkout */}
+          <div style={{ borderTop: '1px solid var(--border-light)', paddingTop: '0.9rem' }}>
+            <form onSubmit={handleApplyCoupon} style={{ display: 'flex', gap: '0.45rem' }}>
+              <div style={{ position: 'relative', flex: 1 }}>
+                <Tag
+                  size={13}
+                  style={{
+                    position: 'absolute',
+                    left: '0.7rem',
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    color: 'var(--text-muted)',
+                  }}
+                />
+                <input
+                  type="text"
+                  placeholder="Code: ATELIER15 / UPI50"
+                  value={couponInput}
+                  onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
+                  className="form-input font-mono"
+                  style={{ paddingLeft: '2rem', fontSize: '0.78rem', paddingTop: '0.45rem', paddingBottom: '0.45rem' }}
+                />
+              </div>
+              <button type="submit" className="btn btn-secondary btn-sm">
+                Apply
+              </button>
+            </form>
+
+            {appliedCoupon && (
+              <div
+                style={{
+                  marginTop: '0.55rem',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  backgroundColor: 'var(--success-bg)',
+                  border: '1px solid var(--success-border)',
+                  color: 'var(--success-text)',
+                  padding: '0.4rem 0.65rem',
+                  borderRadius: 'var(--radius-sm)',
+                  fontSize: '0.75rem',
+                  fontWeight: 700,
+                }}
+              >
+                <span className="font-mono">{appliedCoupon} (-₹{discount.toFixed(2)})</span>
+                <button
+                  type="button"
+                  onClick={() => dispatch(removeCoupon())}
+                  aria-label="Remove coupon"
+                  style={{ color: 'var(--success-text)' }}
+                >
+                  <X size={13} />
+                </button>
+              </div>
+            )}
+          </div>
+
+          <div style={{ borderTop: '1px solid var(--border-light)', paddingTop: '0.95rem', display: 'flex', flexDirection: 'column', gap: '0.6rem', fontSize: '0.9rem' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-secondary)' }}>
               <span>Subtotal</span>
               <PriceDisplay price={subtotal} size="sm" />
             </div>
 
+            {discount > 0 && (
+              <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--success-text)', fontWeight: 600 }}>
+                <span>Privilege Discount</span>
+                <span className="font-mono">- ₹{discount.toFixed(2)}</span>
+              </div>
+            )}
+
             <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-secondary)' }}>
-              <span>Shipping</span>
+              <span>Insured Shipping</span>
               <span>
                 {shipping === 0 ? (
-                  <span style={{ color: '#059669', fontWeight: 600 }}>FREE</span>
+                  <span className="font-mono" style={{ color: 'var(--success-text)', fontWeight: 700, fontSize: '0.82rem' }}>FREE</span>
                 ) : (
                   <PriceDisplay price={shipping} size="sm" />
                 )}
@@ -397,16 +601,16 @@ export const CheckoutPage = () => {
 
             <div
               style={{
-                borderTop: '1px solid var(--border-light)',
-                paddingTop: '0.75rem',
+                borderTop: '1px solid var(--border-medium)',
+                paddingTop: '0.85rem',
                 marginTop: '0.25rem',
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'baseline',
               }}
             >
-              <span style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-                Final Total
+              <span style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                Payable Total
               </span>
               <PriceDisplay price={estimatedTotal} size="lg" />
             </div>
@@ -417,6 +621,14 @@ export const CheckoutPage = () => {
       <style>{`
         @media (max-width: 840px) {
           .checkout-layout {
+            grid-template-columns: 1fr !important;
+          }
+          .checkout-stepper-grid {
+            grid-template-columns: repeat(2, 1fr) !important;
+          }
+        }
+        @media (max-width: 480px) {
+          .checkout-stepper-grid {
             grid-template-columns: 1fr !important;
           }
         }

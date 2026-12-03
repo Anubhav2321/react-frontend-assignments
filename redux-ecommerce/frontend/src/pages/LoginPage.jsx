@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { Eye, EyeOff, Lock, Mail, ArrowRight, AlertCircle, Sparkles } from 'lucide-react';
+import { Eye, EyeOff, Lock, Mail, ArrowRight, AlertCircle, KeyRound } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAppDispatch, useAppSelector } from '../app/hooks.js';
 import {
@@ -54,7 +54,7 @@ export const LoginPage = () => {
     setPassword('Password123!');
     try {
       await dispatch(loginUser({ email: 'anubhav@example.com', password: 'Password123!' })).unwrap();
-      toast.success('Signed in with Demo Account!');
+      toast.success('Signed in with Demo Patron Account.');
       navigate(from, { replace: true });
     } catch (err) {
       // Handled via redux state authError
@@ -67,7 +67,7 @@ export const LoginPage = () => {
 
     try {
       await dispatch(loginUser({ email, password })).unwrap();
-      toast.success('Successfully logged in! Welcome back.');
+      toast.success('Signed in. Welcome back to ShopSphere.');
       navigate(from, { replace: true });
     } catch (err) {
       // Handled via redux state authError
@@ -81,7 +81,7 @@ export const LoginPage = () => {
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        padding: '3rem 1rem',
+        padding: '3.5rem 1rem',
         minHeight: '75vh',
       }}
     >
@@ -89,16 +89,18 @@ export const LoginPage = () => {
         className="card"
         style={{
           width: '100%',
-          maxWidth: '440px',
+          maxWidth: '450px',
           padding: '2.5rem',
+          borderRadius: 'var(--radius-xl)',
         }}
       >
-        <div style={{ textAlign: 'center', marginBottom: '2rem' }}>
-          <h1 style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '0.4rem' }}>
+        <div style={{ textAlign: 'center', marginBottom: '2rem', borderBottom: '1px solid var(--border-light)', paddingBottom: '1.25rem' }}>
+          <span className="editorial-kicker">PATRON ACCESS</span>
+          <h1 className="editorial-title" style={{ fontSize: '1.9rem', marginTop: '0.35rem', marginBottom: '0.35rem' }}>
             Welcome Back
           </h1>
-          <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
-            Sign in to access your orders and checkout
+          <p style={{ color: 'var(--text-secondary)', fontSize: '0.88rem' }}>
+            Sign in to view your order ledger and express checkout
           </p>
         </div>
 
@@ -123,17 +125,16 @@ export const LoginPage = () => {
         )}
 
         <form onSubmit={handleSubmit}>
-          {/* Email */}
           <div className="form-group">
             <label className="form-label" htmlFor="email-input">
               Email Address
             </label>
             <div style={{ position: 'relative' }}>
               <Mail
-                size={18}
+                size={16}
                 style={{
                   position: 'absolute',
-                  left: '0.85rem',
+                  left: '0.9rem',
                   top: '50%',
                   transform: 'translateY(-50%)',
                   color: 'var(--text-muted)',
@@ -153,17 +154,16 @@ export const LoginPage = () => {
             {clientErrors.email && <p className="form-error">{clientErrors.email}</p>}
           </div>
 
-          {/* Password */}
           <div className="form-group">
             <label className="form-label" htmlFor="password-input">
               Password
             </label>
             <div style={{ position: 'relative' }}>
               <Lock
-                size={18}
+                size={16}
                 style={{
                   position: 'absolute',
-                  left: '0.85rem',
+                  left: '0.9rem',
                   top: '50%',
                   transform: 'translateY(-50%)',
                   color: 'var(--text-muted)',
@@ -191,7 +191,7 @@ export const LoginPage = () => {
                 }}
                 aria-label={showPassword ? 'Hide password' : 'Show password'}
               >
-                {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
               </button>
             </div>
             {clientErrors.password && <p className="form-error">{clientErrors.password}</p>}
@@ -201,17 +201,17 @@ export const LoginPage = () => {
             type="submit"
             disabled={status === 'loading'}
             className="btn btn-primary btn-lg"
-            style={{ width: '100%', marginTop: '0.5rem' }}
+            style={{ width: '100%', marginTop: '0.35rem' }}
           >
             {status === 'loading' ? (
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}>
-                <span className="spinner" style={{ width: '1.2rem', height: '1.2rem', borderWidth: '2px' }} />
+                <span className="spinner" style={{ width: '1.15rem', height: '1.15rem', borderWidth: '2px' }} />
                 <span>Signing in...</span>
               </span>
             ) : (
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}>
                 <span>Sign In</span>
-                <ArrowRight size={18} />
+                <ArrowRight size={17} />
               </span>
             )}
           </button>
@@ -224,36 +224,29 @@ export const LoginPage = () => {
             style={{
               width: '100%',
               marginTop: '0.75rem',
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '0.5rem',
-              borderColor: 'var(--primary-400)',
-              color: 'var(--primary-600)',
-              backgroundColor: 'rgba(79, 70, 229, 0.05)',
             }}
           >
-            <Sparkles size={16} />
+            <KeyRound size={15} />
             <span>Instant Demo Sign-In (1-Click)</span>
           </button>
         </form>
 
         <div
           style={{
-            marginTop: '2rem',
-            paddingTop: '1.5rem',
+            marginTop: '1.85rem',
+            paddingTop: '1.35rem',
             borderTop: '1px solid var(--border-light)',
             textAlign: 'center',
-            fontSize: '0.9rem',
+            fontSize: '0.88rem',
             color: 'var(--text-secondary)',
           }}
         >
-          <span>Don't have an account? </span>
+          <span>New to ShopSphere? </span>
           <Link
             to="/register"
-            style={{ fontWeight: 600, color: 'var(--primary-600)' }}
+            style={{ fontWeight: 700, color: 'var(--accent-copper)' }}
           >
-            Create account
+            Create an account
           </Link>
         </div>
       </div>
@@ -262,4 +255,3 @@ export const LoginPage = () => {
 };
 
 export default LoginPage;
-

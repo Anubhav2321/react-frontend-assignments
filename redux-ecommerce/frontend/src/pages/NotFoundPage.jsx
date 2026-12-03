@@ -18,10 +18,11 @@ export const NotFoundPage = () => {
     >
       <div
         style={{
-          width: '80px',
-          height: '80px',
-          borderRadius: '50%',
+          width: '76px',
+          height: '76px',
+          borderRadius: 'var(--radius-xl)',
           backgroundColor: 'var(--primary-50)',
+          border: '1px solid var(--border-light)',
           color: 'var(--primary-600)',
           display: 'flex',
           alignItems: 'center',
@@ -29,15 +30,16 @@ export const NotFoundPage = () => {
           marginBottom: '1.5rem',
         }}
       >
-        <Compass size={40} strokeWidth={1.75} />
+        <Compass size={36} strokeWidth={1.75} />
       </div>
 
       <span
+        className="font-mono"
         style={{
           fontSize: '4.5rem',
-          fontWeight: 900,
+          fontWeight: 700,
           lineHeight: 1,
-          color: 'var(--primary-600)',
+          color: 'var(--accent-copper)',
           letterSpacing: '-0.05em',
           marginBottom: '0.5rem',
         }}
@@ -45,22 +47,22 @@ export const NotFoundPage = () => {
         404
       </span>
 
-      <h1 style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '0.75rem' }}>
-        Page Not Found
+      <h1 className="editorial-title" style={{ fontSize: '1.9rem', marginBottom: '0.75rem' }}>
+        Entry Not Found
       </h1>
 
       <p style={{ color: 'var(--text-secondary)', maxWidth: '440px', lineHeight: 1.6, marginBottom: '2rem' }}>
-        The page you are looking for doesn't exist, has been moved, or is temporarily unavailable. Let's get you back on track.
+        The requested archive page does not exist or has been relocated.
       </p>
 
       <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', justifyContent: 'center' }}>
-        <Link to="/" className="btn btn-primary btn-md">
+        <Link to="/" className="btn btn-primary">
           <Home size={16} />
           <span>Return Home</span>
         </Link>
-        <Link to="/products" className="btn btn-secondary btn-md">
+        <Link to="/products" className="btn btn-secondary">
           <ArrowLeft size={16} />
-          <span>Explore Catalog</span>
+          <span>Explore Archive</span>
         </Link>
       </div>
     </div>
@@ -68,4 +70,3 @@ export const NotFoundPage = () => {
 };
 
 export default NotFoundPage;
-

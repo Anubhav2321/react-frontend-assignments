@@ -1,14 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
 import {
   PackageCheck,
-  Calendar,
-  Truck,
   ChevronDown,
   ChevronUp,
   MapPin,
   AlertCircle,
-  ShoppingBag,
+  Printer,
 } from 'lucide-react';
 import { useAppDispatch, useAppSelector } from '../app/hooks.js';
 import {
@@ -43,19 +40,20 @@ export const OrderHistoryPage = () => {
     <div className="container" style={{ paddingBottom: '4rem', maxWidth: '960px' }}>
       <Breadcrumbs items={[{ label: 'Account', path: '/account' }, { label: 'Order History' }]} />
 
-      <div style={{ marginBottom: '2rem' }}>
-        <h1 style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+      <div style={{ marginBottom: '2rem', borderBottom: '1px solid var(--border-light)', paddingBottom: '1rem' }}>
+        <span className="editorial-kicker">PURCHASE LEDGER</span>
+        <h1 className="editorial-title" style={{ fontSize: '2.1rem', marginTop: '0.2rem' }}>
           Order History
         </h1>
-        <p style={{ color: 'var(--text-secondary)', fontSize: '0.925rem' }}>
-          Track and view invoices for all purchases placed with your account
+        <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', marginTop: '0.25rem' }}>
+          Review itemized receipts, UTR references, and dispatch tracking for all recorded orders
         </p>
       </div>
 
       {status === 'loading' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
           {[1, 2].map((i) => (
-            <div key={i} className="card skeleton" style={{ height: '160px', borderRadius: 'var(--radius-xl)' }} />
+            <div key={i} className="card skeleton" style={{ height: '150px', borderRadius: 'var(--radius-xl)' }} />
           ))}
         </div>
       )}
@@ -77,7 +75,7 @@ export const OrderHistoryPage = () => {
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
             <AlertCircle size={22} />
             <div>
-              <p style={{ fontWeight: 600 }}>Failed to fetch orders</p>
+              <p style={{ fontWeight: 700 }}>Unable to retrieve orders</p>
               <p style={{ fontSize: '0.85rem' }}>{error}</p>
             </div>
           </div>
@@ -94,9 +92,9 @@ export const OrderHistoryPage = () => {
       {status !== 'loading' && orders.length === 0 && (
         <EmptyState
           icon={PackageCheck}
-          title="No orders placed yet"
-          description="When you check out items from your cart, your confirmed invoices and tracking details will appear here."
-          actionText="Browse Catalog"
+          title="No orders recorded yet"
+          description="Once you complete checkout, your itemized receipts and dispatch records will appear here."
+          actionText="Browse Archive"
           actionLink="/products"
         />
       )}
@@ -118,13 +116,12 @@ export const OrderHistoryPage = () => {
                 style={{
                   borderRadius: 'var(--radius-xl)',
                   overflow: 'hidden',
-                  transition: 'box-shadow 0.2s ease',
                 }}
               >
                 {/* Order Summary Header Bar */}
                 <div
                   style={{
-                    padding: '1.5rem',
+                    padding: '1.45rem 1.6rem',
                     display: 'flex',
                     flexWrap: 'wrap',
                     alignItems: 'center',
@@ -133,28 +130,34 @@ export const OrderHistoryPage = () => {
                     backgroundColor: 'var(--bg-surface)',
                   }}
                 >
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1.5rem', alignItems: 'center' }}>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1.75rem', alignItems: 'center' }}>
                     <div>
-                      <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Order ID</p>
-                      <p style={{ fontSize: '0.925rem', fontWeight: 700, fontFamily: 'monospace', color: 'var(--primary-700)' }}>
+                      <p className="font-mono" style={{ fontSize: '0.68rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>
+                        Order ID
+                      </p>
+                      <p className="font-mono" style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--primary-600)' }}>
                         #{order._id}
                       </p>
                     </div>
 
                     <div>
-                      <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Date</p>
-                      <p style={{ fontSize: '0.875rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                      <p className="font-mono" style={{ fontSize: '0.68rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>
+                        Placed On
+                      </p>
+                      <p style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--text-primary)' }}>
                         {dateStr}
                       </p>
                     </div>
 
                     <div>
-                      <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Total</p>
+                      <p className="font-mono" style={{ fontSize: '0.68rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>
+                        Total
+                      </p>
                       <PriceDisplay price={order.total} size="sm" />
                     </div>
 
                     <div>
-                      <span className="badge badge-success" style={{ fontSize: '0.8rem', padding: '0.25rem 0.65rem' }}>
+                      <span className="badge badge-success" style={{ padding: '0.26rem 0.65rem' }}>
                         {order.status}
                       </span>
                     </div>
@@ -166,8 +169,8 @@ export const OrderHistoryPage = () => {
                     className="btn btn-secondary btn-sm"
                     style={{ marginLeft: 'auto' }}
                   >
-                    <span>{isExpanded ? 'Hide Details' : 'View Details'}</span>
-                    {isExpanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                    <span>{isExpanded ? 'Hide Receipt' : 'View Receipt'}</span>
+                    {isExpanded ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
                   </button>
                 </div>
 
@@ -183,10 +186,42 @@ export const OrderHistoryPage = () => {
                       gap: '1.5rem',
                     }}
                   >
-                    {/* Items Purchased */}
+                    {/* Payment Method & UTR Metadata Bar */}
+                    <div
+                      style={{
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        gap: '0.75rem',
+                        padding: '0.75rem 1rem',
+                        backgroundColor: 'var(--bg-surface)',
+                        borderRadius: 'var(--radius-md)',
+                        border: '1px solid var(--border-light)',
+                        fontSize: '0.82rem',
+                      }}
+                    >
+                      <span>
+                        <strong>Mode:</strong> {order.paymentMethod}
+                      </span>
+                      {order.transactionRef && (
+                        <span className="font-mono" style={{ color: 'var(--text-muted)' }}>
+                          UTR: {order.transactionRef}
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => window.print()}
+                        className="btn btn-secondary btn-sm"
+                        style={{ padding: '0.3rem 0.65rem', fontSize: '0.75rem' }}
+                      >
+                        <Printer size={13} /> Print Receipt
+                      </button>
+                    </div>
+
                     <div>
-                      <h4 style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '0.75rem' }}>
-                        Items in this Order ({order.items.length})
+                      <h4 className="editorial-kicker" style={{ marginBottom: '0.75rem' }}>
+                        ITEMIZED LINE LIST ({order.items.length})
                       </h4>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
                         {order.items.map((item, idx) => (
@@ -197,31 +232,36 @@ export const OrderHistoryPage = () => {
                               alignItems: 'center',
                               justifyContent: 'space-between',
                               backgroundColor: 'var(--bg-surface)',
-                              padding: '0.75rem 1rem',
+                              padding: '0.8rem 1rem',
                               borderRadius: 'var(--radius-md)',
                               border: '1px solid var(--border-light)',
+                              gap: '1rem',
                             }}
                           >
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', minWidth: 0 }}>
                               {item.image && (
                                 <SafeImage
                                   src={item.image}
                                   alt={item.title}
                                   category={item.category}
                                   style={{
-                                    width: '44px',
-                                    height: '44px',
+                                    width: '46px',
+                                    height: '46px',
                                     objectFit: 'contain',
                                     borderRadius: 'var(--radius-sm)',
+                                    backgroundColor: '#ffffff',
+                                    padding: '3px',
+                                    border: '1px solid var(--border-light)',
+                                    flexShrink: 0,
                                   }}
                                 />
                               )}
-                              <div>
+                              <div style={{ minWidth: 0 }}>
                                 <p style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-primary)' }}>
                                   {item.title}
                                 </p>
-                                <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-                                  Quantity: {item.quantity} × ₹{item.price.toFixed(2)}
+                                <p className="font-mono" style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
+                                  Qty: {item.quantity} × ₹{item.price.toFixed(2)} {item.variant ? `· ${item.variant}` : ''}
                                 </p>
                               </div>
                             </div>
@@ -231,7 +271,6 @@ export const OrderHistoryPage = () => {
                       </div>
                     </div>
 
-                    {/* Shipping Address & Cost Summary */}
                     <div
                       style={{
                         display: 'grid',
@@ -244,10 +283,10 @@ export const OrderHistoryPage = () => {
                       }}
                     >
                       <div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginBottom: '0.4rem' }}>
-                          <MapPin size={16} color="var(--primary-600)" />
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginBottom: '0.45rem' }}>
+                          <MapPin size={15} color="var(--primary-600)" />
                           <h5 style={{ fontSize: '0.875rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-                            Delivering To
+                            Dispatch Destination
                           </h5>
                         </div>
                         <p style={{ fontSize: '0.85rem', fontWeight: 600 }}>{order.shippingAddress.fullName}</p>
@@ -256,17 +295,27 @@ export const OrderHistoryPage = () => {
                           {order.shippingAddress.city}, {order.shippingAddress.state} {order.shippingAddress.postalCode}
                         </p>
                         <p style={{ fontSize: '0.825rem', color: 'var(--text-secondary)' }}>{order.shippingAddress.country}</p>
-                        <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Tel: {order.shippingAddress.phone}</p>
+                        <p className="font-mono" style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
+                          Tel: {order.shippingAddress.phone}
+                        </p>
                       </div>
 
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', fontSize: '0.875rem' }}>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem', fontSize: '0.875rem' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-secondary)' }}>
                           <span>Subtotal</span>
                           <PriceDisplay price={order.subtotal} size="sm" />
                         </div>
+                        {order.discount > 0 && (
+                          <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--success-text)', fontWeight: 600 }}>
+                            <span>Discount ({order.couponCode})</span>
+                            <span className="font-mono">- ₹{order.discount.toFixed(2)}</span>
+                          </div>
+                        )}
                         <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-secondary)' }}>
-                          <span>Shipping</span>
-                          <span>{order.shippingCost === 0 ? 'FREE' : `₹${order.shippingCost.toFixed(2)}`}</span>
+                          <span>Insured Shipping</span>
+                          <span className="font-mono" style={{ fontWeight: 700, color: order.shippingCost === 0 ? 'var(--success-text)' : 'var(--text-primary)' }}>
+                            {order.shippingCost === 0 ? 'FREE' : `₹${order.shippingCost.toFixed(2)}`}
+                          </span>
                         </div>
                         <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-secondary)' }}>
                           <span>GST (5%)</span>
@@ -274,8 +323,8 @@ export const OrderHistoryPage = () => {
                         </div>
                         <div
                           style={{
-                            borderTop: '1px solid var(--border-light)',
-                            paddingTop: '0.5rem',
+                            borderTop: '1px solid var(--border-medium)',
+                            paddingTop: '0.55rem',
                             marginTop: '0.25rem',
                             display: 'flex',
                             justifyContent: 'space-between',
@@ -300,4 +349,3 @@ export const OrderHistoryPage = () => {
 };
 
 export default OrderHistoryPage;
-

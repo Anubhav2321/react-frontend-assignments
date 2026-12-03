@@ -1,6 +1,6 @@
 import React from 'react';
 import { useLocation, Link, Navigate } from 'react-router-dom';
-import { CheckCircle2, Package, ArrowRight, Truck, Calendar, MapPin } from 'lucide-react';
+import { CheckCircle2, Package, ArrowRight, Truck, Calendar, MapPin, Printer } from 'lucide-react';
 import PriceDisplay from '../components/common/PriceDisplay.jsx';
 import SafeImage from '../components/common/SafeImage.jsx';
 
@@ -18,17 +18,24 @@ export const OrderConfirmationPage = () => {
     year: 'numeric',
   });
 
+  const trackingStages = [
+    { label: 'Order Confirmed', done: true },
+    { label: 'Quality Inspected', done: true },
+    { label: 'Courier Dispatch', done: false },
+    { label: 'Out for Delivery', done: false },
+  ];
+
   return (
-    <div className="container" style={{ padding: '3rem 1rem 5rem', maxWidth: '800px' }}>
-      {/* Success Hero Header */}
+    <div className="container" style={{ padding: '3rem 1rem 5rem', maxWidth: '820px' }}>
+      {/* Confirmation Masthead */}
       <div
         style={{
           textAlign: 'center',
           backgroundColor: 'var(--bg-surface)',
           padding: '3rem 2rem',
           borderRadius: 'var(--radius-xl)',
-          border: '1px solid var(--border-light)',
-          boxShadow: 'var(--shadow-sm)',
+          border: '1px solid var(--border-medium)',
+          boxShadow: 'var(--shadow-md)',
           marginBottom: '2rem',
         }}
       >
@@ -38,6 +45,7 @@ export const OrderConfirmationPage = () => {
             height: '64px',
             borderRadius: '50%',
             backgroundColor: 'var(--success-bg)',
+            border: '1px solid var(--success-border)',
             color: 'var(--success-text)',
             display: 'flex',
             alignItems: 'center',
@@ -45,46 +53,116 @@ export const OrderConfirmationPage = () => {
             margin: '0 auto 1.25rem',
           }}
         >
-          <CheckCircle2 size={36} />
+          <CheckCircle2 size={34} />
         </div>
 
-        <h1 style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '0.4rem' }}>
-          Thank You For Your Order!
+        <span className="editorial-kicker" style={{ marginBottom: '0.4rem' }}>
+          DISPATCH RECEIPT
+        </span>
+        <h1 className="editorial-title" style={{ fontSize: '2.15rem', marginBottom: '0.5rem' }}>
+          Thank You For Your Order
         </h1>
-        <p style={{ color: 'var(--text-secondary)', fontSize: '1rem', maxWidth: '480px', margin: '0 auto 1.5rem' }}>
-          Your order has been verified and placed successfully into our database.
+        <p style={{ color: 'var(--text-secondary)', fontSize: '0.96rem', maxWidth: '480px', margin: '0 auto 1.5rem' }}>
+          Your order has been verified, settled, and recorded in your personal ledger for dispatch.
         </p>
 
-        <div
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '0.5rem',
-            backgroundColor: 'var(--bg-subtle)',
-            padding: '0.5rem 1rem',
-            borderRadius: 'var(--radius-full)',
-            fontSize: '0.9rem',
-            color: 'var(--text-secondary)',
-          }}
-        >
-          <span>Order ID:</span>
-          <strong style={{ color: 'var(--primary-600)', fontFamily: 'monospace', letterSpacing: '0.025em' }}>
-            #{order._id}
-          </strong>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', justifyContent: 'center' }}>
+          <div
+            className="font-mono"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.5rem',
+              backgroundColor: 'var(--bg-subtle)',
+              border: '1px solid var(--border-light)',
+              padding: '0.5rem 1.1rem',
+              borderRadius: 'var(--radius-md)',
+              fontSize: '0.84rem',
+              color: 'var(--text-secondary)',
+            }}
+          >
+            <span>Order ID:</span>
+            <strong style={{ color: 'var(--primary-600)' }}>#{order._id}</strong>
+          </div>
+
+          {order.transactionRef && (
+            <div
+              className="font-mono"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.5rem',
+                backgroundColor: 'var(--bg-subtle)',
+                border: '1px solid var(--border-light)',
+                padding: '0.5rem 1.1rem',
+                borderRadius: 'var(--radius-md)',
+                fontSize: '0.84rem',
+                color: 'var(--text-secondary)',
+              }}
+            >
+              <span>UTR Ref:</span>
+              <strong style={{ color: 'var(--text-primary)' }}>{order.transactionRef}</strong>
+            </div>
+          )}
         </div>
       </div>
 
-      {/* Details Card */}
+      {/* Receipt Ledger Card */}
       <div
         className="card"
         style={{
-          padding: '2rem',
+          padding: '2.25rem',
           display: 'flex',
           flexDirection: 'column',
           gap: '1.75rem',
         }}
       >
-        {/* Order Meta Bar */}
+        {/* 4-Stage Fulfillment Timeline */}
+        <div
+          style={{
+            padding: '1.25rem',
+            backgroundColor: 'var(--bg-subtle)',
+            borderRadius: 'var(--radius-lg)',
+            border: '1px solid var(--border-light)',
+          }}
+        >
+          <p className="editorial-kicker" style={{ marginBottom: '0.85rem' }}>FULFILLMENT TIMELINE</p>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '0.75rem' }}>
+            {trackingStages.map((stage, idx) => (
+              <div
+                key={stage.label}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.5rem',
+                  fontSize: '0.82rem',
+                  fontWeight: stage.done ? 700 : 500,
+                  color: stage.done ? 'var(--success-text)' : 'var(--text-muted)',
+                }}
+              >
+                <span
+                  className="font-mono"
+                  style={{
+                    width: '22px',
+                    height: '22px',
+                    borderRadius: '50%',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    fontSize: '0.7rem',
+                    backgroundColor: stage.done ? 'var(--success-bg)' : 'var(--bg-surface)',
+                    border: '1px solid',
+                    borderColor: stage.done ? 'var(--success-border)' : 'var(--border-medium)',
+                  }}
+                >
+                  {stage.done ? '✓' : idx + 1}
+                </span>
+                <span>{stage.label}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+
         <div
           style={{
             display: 'grid',
@@ -95,36 +173,35 @@ export const OrderConfirmationPage = () => {
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-            <Calendar size={18} color="var(--primary-600)" />
+            <Calendar size={17} color="var(--primary-600)" />
             <div>
-              <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Date Placed</p>
+              <p className="font-mono" style={{ fontSize: '0.68rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Date Placed</p>
               <p style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-primary)' }}>{formattedDate}</p>
             </div>
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-            <Package size={18} color="var(--primary-600)" />
+            <Package size={17} color="var(--primary-600)" />
             <div>
-              <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Order Status</p>
-              <p style={{ fontSize: '0.9rem', fontWeight: 600, color: '#059669' }}>{order.status}</p>
+              <p className="font-mono" style={{ fontSize: '0.68rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Status</p>
+              <p style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--success-text)' }}>{order.status}</p>
             </div>
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-            <Truck size={18} color="var(--primary-600)" />
+            <Truck size={17} color="var(--primary-600)" />
             <div>
-              <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Payment Method</p>
+              <p className="font-mono" style={{ fontSize: '0.68rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Payment Mode</p>
               <p style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-primary)' }}>{order.paymentMethod}</p>
             </div>
           </div>
         </div>
 
-        {/* Ordered Items List */}
         <div>
-          <h3 style={{ fontSize: '1.15rem', fontWeight: 700, marginBottom: '1rem', color: 'var(--text-primary)' }}>
-            Purchased Items
+          <h3 className="editorial-kicker" style={{ marginBottom: '0.85rem' }}>
+            PURCHASED ITEMS
           </h3>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
             {order.items.map((item, idx) => (
               <div
                 key={idx}
@@ -153,11 +230,11 @@ export const OrderConfirmationPage = () => {
                   />
                 )}
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <p style={{ fontSize: '0.925rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                  <p style={{ fontSize: '0.92rem', fontWeight: 600, color: 'var(--text-primary)' }}>
                     {item.title}
                   </p>
-                  <p style={{ fontSize: '0.825rem', color: 'var(--text-muted)' }}>
-                    Quantity: {item.quantity} × ₹{item.price.toFixed(2)}
+                  <p className="font-mono" style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                    Quantity: {item.quantity} × ₹{item.price.toFixed(2)} {item.variant ? `· ${item.variant}` : ''}
                   </p>
                 </div>
                 <PriceDisplay price={item.itemTotal} size="md" />
@@ -166,7 +243,6 @@ export const OrderConfirmationPage = () => {
           </div>
         </div>
 
-        {/* Financial Breakdown & Shipping Address */}
         <div
           style={{
             display: 'grid',
@@ -176,45 +252,45 @@ export const OrderConfirmationPage = () => {
             borderTop: '1px solid var(--border-light)',
           }}
         >
-          {/* Shipping Summary */}
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.6rem' }}>
-              <MapPin size={18} color="var(--primary-600)" />
-              <h4 style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-                Shipping Details
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', marginBottom: '0.55rem' }}>
+              <MapPin size={16} color="var(--primary-600)" />
+              <h4 style={{ fontSize: '0.92rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                Delivery Destination
               </h4>
             </div>
-            <p style={{ fontSize: '0.875rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+            <p style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--text-primary)' }}>
               {order.shippingAddress.fullName}
             </p>
-            <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+            <p style={{ fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
               {order.shippingAddress.street}
             </p>
-            <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+            <p style={{ fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
               {order.shippingAddress.city}, {order.shippingAddress.state} {order.shippingAddress.postalCode}
             </p>
-            <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+            <p style={{ fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
               {order.shippingAddress.country}
             </p>
-            <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
+            <p className="font-mono" style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
               Tel: {order.shippingAddress.phone}
             </p>
           </div>
 
-          {/* Pricing Totals */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem', fontSize: '0.9rem' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-secondary)' }}>
               <span>Subtotal</span>
               <PriceDisplay price={order.subtotal} size="sm" />
             </div>
+            {order.discount > 0 && (
+              <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--success-text)', fontWeight: 600 }}>
+                <span>Discount ({order.couponCode})</span>
+                <span className="font-mono">- ₹{order.discount.toFixed(2)}</span>
+              </div>
+            )}
             <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-secondary)' }}>
-              <span>Shipping</span>
-              <span>
-                {order.shippingCost === 0 ? (
-                  <span style={{ color: '#059669', fontWeight: 600 }}>FREE</span>
-                ) : (
-                  <PriceDisplay price={order.shippingCost} size="sm" />
-                )}
+              <span>Insured Shipping</span>
+              <span className="font-mono" style={{ color: order.shippingCost === 0 ? 'var(--success-text)' : 'var(--text-primary)', fontWeight: 700 }}>
+                {order.shippingCost === 0 ? 'FREE' : `₹${order.shippingCost.toFixed(2)}`}
               </span>
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-secondary)' }}>
@@ -223,7 +299,7 @@ export const OrderConfirmationPage = () => {
             </div>
             <div
               style={{
-                borderTop: '1.5px solid var(--border-light)',
+                borderTop: '1px solid var(--border-medium)',
                 paddingTop: '0.75rem',
                 marginTop: '0.25rem',
                 display: 'flex',
@@ -231,22 +307,25 @@ export const OrderConfirmationPage = () => {
                 alignItems: 'baseline',
               }}
             >
-              <span style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-                Paid Total
+              <span style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                Total Settled
               </span>
               <PriceDisplay price={order.total} size="lg" />
             </div>
           </div>
         </div>
 
-        {/* Action Buttons */}
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1rem', paddingTop: '1rem' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.85rem', paddingTop: '1rem' }}>
+          <button type="button" onClick={() => window.print()} className="btn btn-secondary">
+            <Printer size={15} />
+            <span>Print Tax Receipt</span>
+          </button>
           <Link to="/orders" className="btn btn-primary" style={{ flex: 1 }}>
-            <span>View All Orders</span>
+            <span>View Order Archive</span>
             <ArrowRight size={16} />
           </Link>
-          <Link to="/products" className="btn btn-secondary" style={{ flex: 1, textAlign: 'center' }}>
-            Continue Shopping
+          <Link to="/products" className="btn btn-secondary" style={{ flex: 1 }}>
+            Continue Browsing
           </Link>
         </div>
       </div>
@@ -255,4 +334,3 @@ export const OrderConfirmationPage = () => {
 };
 
 export default OrderConfirmationPage;
-
