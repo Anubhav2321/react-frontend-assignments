@@ -182,6 +182,39 @@ describe('ShopSphere Storage Engine (Client-Side LocalStorage Services)', () => 
       expect(found.order._id).toBe(result.order._id);
       expect(found.order.total).toBe(result.order.total);
     });
+
+    it('should apply promo discount and attach UTR reference when creating an order', async () => {
+      const result = await storageService.createOrder({
+        items: [{ productId: 1, price: 2000, quantity: 1, title: 'Archive Piece' }],
+        shippingAddress: { fullName: 'Promo Buyer' },
+        paymentMethod: 'UPI (GPay)',
+        couponCode: 'ATELIER15',
+      });
+
+      expect(result.order.couponCode).toBe('ATELIER15');
+      expect(result.order.discount).toBe(300);
+      expect(result.order.tax).toBe(85);
+      expect(result.order.total).toBe(1785);
+      expect(result.order.transactionRef).toMatch(/^UTR/);
+    });
+  });
+
+  describe('Verified Product Reviews Service', () => {
+    it('should store and retrieve reviews per product ID in localStorage', () => {
+      const updated = storageService.addProductReview(42, {
+        author: 'Neha Kapoor',
+        city: 'Jaipur',
+        rating: 5,
+        title: 'Authentic finish',
+        comment: 'Exceeded expectations in quality and packaging.',
+      });
+
+      expect(updated.length).toBeGreaterThanOrEqual(1);
+      expect(updated[0].author).toBe('Neha Kapoor');
+
+      const fetched = storageService.getProductReviews(42);
+      expect(fetched[0].title).toBe('Authentic finish');
+    });
   });
 });
 

@@ -1,16 +1,16 @@
 /**
- * ShopSphere Premium Client-Side Storage Engine
- * Manages user authentication, sessions, and orders with localStorage persistence.
- * Zero external backend required — 100% self-contained frontend architecture.
+ * ShopSphere Client-Side Storage Engine
+ * Manages user authentication, sessions, orders, promo validation, and verified product reviews.
  */
 
 import { FALLBACK_CATALOG } from '../data/fallbackCatalog.js';
+import { PROMO_CODES } from '../features/cart/cartSlice.js';
 
 const USERS_KEY = 'shopsphere_users';
 const CURRENT_USER_KEY = 'shopsphere_current_user';
 const ORDERS_KEY = 'shopsphere_orders';
+const REVIEWS_KEY = 'shopsphere_reviews';
 
-// Pre-seeded demo users available out-of-the-box
 const INITIAL_DEMO_USERS = [
   {
     id: 'usr_anubhav',
@@ -30,7 +30,31 @@ const INITIAL_DEMO_USERS = [
   },
 ];
 
-// Helper to safely read JSON from localStorage
+const INITIAL_REVIEWS = {
+  1: [
+    {
+      id: 'rev_101',
+      author: 'Vikramaditya Nair',
+      city: 'Kochi',
+      rating: 5,
+      title: 'Built like an heirloom pack',
+      comment: 'Heavyweight G-1000 canvas holds a 15-inch MacBook Pro comfortably even in monsoon rain.',
+      verified: true,
+      createdAt: '2026-10-12T09:15:00.000Z',
+    },
+    {
+      id: 'rev_102',
+      author: 'Meera Kulkarni',
+      city: 'Pune',
+      rating: 4,
+      title: 'Clean profile for office & weekend trips',
+      comment: 'Minimalist silhouette without bulky exterior straps. Delivery arrived in 48 hours.',
+      verified: true,
+      createdAt: '2026-10-18T14:40:00.000Z',
+    },
+  ],
+};
+
 const readStorage = (key, fallback = null) => {
   try {
     const item = localStorage.getItem(key);
@@ -41,7 +65,6 @@ const readStorage = (key, fallback = null) => {
   }
 };
 
-// Helper to safely write JSON to localStorage
 const writeStorage = (key, value) => {
   try {
     localStorage.setItem(key, JSON.stringify(value));
@@ -50,14 +73,12 @@ const writeStorage = (key, value) => {
   }
 };
 
-// Initialize seed data if not present
 const initializeStorage = () => {
   const users = readStorage(USERS_KEY, null);
   if (!users || !Array.isArray(users) || users.length === 0) {
     writeStorage(USERS_KEY, INITIAL_DEMO_USERS);
   }
 
-  // Pre-seed 1 completed order for demonstration if empty
   const orders = readStorage(ORDERS_KEY, null);
   if (!orders || !Array.isArray(orders) || orders.length === 0) {
     const seedOrder = {
@@ -85,6 +106,9 @@ const initializeStorage = () => {
         phone: '9876543210',
       },
       paymentMethod: 'UPI (Google Pay)',
+      transactionRef: 'UTR2026101588412',
+      couponCode: null,
+      discount: 0,
       subtotal: 9345.75,
       shippingCost: 0,
       tax: 467.29,
@@ -96,31 +120,22 @@ const initializeStorage = () => {
   }
 };
 
-// Run initialization immediately on load
 initializeStorage();
 
-// Strip sensitive fields before returning user to Redux state
 const sanitizeUser = (user) => {
   if (!user) return null;
   const { password, ...safeUser } = user;
   return safeUser;
 };
 
-/**
- * Storage Service API
- */
 export const storageService = {
   // ==================== AUTHENTICATION ====================
   login: async ({ email, password }) => {
-    // Artificial mini-delay to preserve realistic UI loading transition
-    await new Promise((resolve) => setTimeout(resolve, 300));
+    await new Promise((resolve) => setTimeout(resolve, 260));
 
     const users = readStorage(USERS_KEY, INITIAL_DEMO_USERS);
     const normalizedEmail = email.trim().toLowerCase();
-
-    const user = users.find(
-      (u) => u.email.toLowerCase() === normalizedEmail
-    );
+    const user = users.find((u) => u.email.toLowerCase() === normalizedEmail);
 
     if (!user) {
       throw new Error('No account found with this email address. Please register.');
@@ -136,14 +151,11 @@ export const storageService = {
   },
 
   register: async ({ name, email, password }) => {
-    await new Promise((resolve) => setTimeout(resolve, 350));
+    await new Promise((resolve) => setTimeout(resolve, 300));
 
     const users = readStorage(USERS_KEY, INITIAL_DEMO_USERS);
     const normalizedEmail = email.trim().toLowerCase();
-
-    const existing = users.find(
-      (u) => u.email.toLowerCase() === normalizedEmail
-    );
+    const existing = users.find((u) => u.email.toLowerCase() === normalizedEmail);
 
     if (existing) {
       throw new Error('An account with this email address already exists. Please sign in.');
@@ -153,7 +165,7 @@ export const storageService = {
       id: 'usr_' + Date.now().toString(36) + Math.random().toString(36).substring(2, 6),
       name: name.trim(),
       email: normalizedEmail,
-      password: password,
+      password,
       role: 'customer',
       createdAt: new Date().toISOString(),
     };
@@ -180,8 +192,8 @@ export const storageService = {
   },
 
   // ==================== ORDERS & CHECKOUT ====================
-  createOrder: async ({ items, shippingAddress, paymentMethod }) => {
-    await new Promise((resolve) => setTimeout(resolve, 400));
+  createOrder: async ({ items, shippingAddress, paymentMethod, couponCode = null, transactionRef = null }) => {
+    await new Promise((resolve) => setTimeout(resolve, 320));
 
     if (!items || !Array.isArray(items) || items.length === 0) {
       throw new Error('Cannot create an order with an empty cart.');
@@ -190,9 +202,7 @@ export const storageService = {
     const currentUser = readStorage(CURRENT_USER_KEY, null);
     const userId = currentUser ? currentUser.id : 'usr_guest';
 
-    // Enrich items with catalog details for authoritative computation
     const enrichedItems = items.map((cartItem) => {
-      // Find item in fallback catalog or use cart snapshot
       const catalogItem = FALLBACK_CATALOG.find((p) => p.id === Number(cartItem.productId));
       const price = Number(cartItem.price) || (catalogItem ? catalogItem.price : 999);
       const title = cartItem.title || (catalogItem ? catalogItem.title : 'Premium Item');
@@ -208,25 +218,44 @@ export const storageService = {
         quantity,
         image,
         category,
+        ...(cartItem.variant ? { variant: cartItem.variant } : {}),
         itemTotal,
       };
     });
 
-    // Authoritative Indian Currency & Delivery Calculations
     const subtotal = Number(
       enrichedItems.reduce((acc, curr) => acc + curr.itemTotal, 0).toFixed(2)
     );
-    // Free delivery above ₹999, else ₹99
+
+    // Apply promo discount if valid
+    let discount = 0;
+    const normalizedCode = couponCode ? String(couponCode).trim().toUpperCase() : null;
+    if (normalizedCode && PROMO_CODES[normalizedCode]) {
+      const promo = PROMO_CODES[normalizedCode];
+      if (subtotal >= promo.minOrder) {
+        if (promo.type === 'percent') {
+          const raw = (subtotal * promo.value) / 100;
+          discount = Number(Math.min(raw, promo.maxDiscount || raw).toFixed(2));
+        } else {
+          discount = Number(Math.min(promo.value, subtotal).toFixed(2));
+        }
+      }
+    }
+
     const shippingCost = subtotal >= 999 ? 0 : 99;
-    // Standard 5% GST
-    const tax = Number((subtotal * 0.05).toFixed(2));
-    const total = Number((subtotal + shippingCost + tax).toFixed(2));
+    const taxable = Math.max(0, subtotal - discount);
+    const tax = Number((taxable * 0.05).toFixed(2));
+    const total = Number(Math.max(0, taxable + shippingCost + tax).toFixed(2));
 
     const orderId =
       'ORD-' +
       Math.random().toString(36).substring(2, 7).toUpperCase() +
       '-' +
       Date.now().toString().slice(-4);
+
+    const utrRef =
+      transactionRef ||
+      'UTR' + new Date().getFullYear() + Math.floor(10000000 + Math.random() * 89999999);
 
     const newOrder = {
       _id: orderId,
@@ -243,6 +272,9 @@ export const storageService = {
         phone: shippingAddress.phone || '9999999999',
       },
       paymentMethod: paymentMethod || 'UPI (Google Pay)',
+      transactionRef: utrRef,
+      couponCode: discount > 0 ? normalizedCode : null,
+      discount,
       subtotal,
       shippingCost,
       tax,
@@ -259,7 +291,7 @@ export const storageService = {
   },
 
   getUserOrders: async () => {
-    await new Promise((resolve) => setTimeout(resolve, 200));
+    await new Promise((resolve) => setTimeout(resolve, 180));
 
     const currentUser = readStorage(CURRENT_USER_KEY, null);
     const allOrders = readStorage(ORDERS_KEY, []);
@@ -268,7 +300,6 @@ export const storageService = {
       return { orders: allOrders };
     }
 
-    // Return orders belonging to current user or all demonstration orders
     const userOrders = allOrders.filter(
       (order) => order.user === currentUser.id || order.user === 'usr_guest' || order.user === 'usr_anubhav'
     );
@@ -277,12 +308,10 @@ export const storageService = {
   },
 
   getOrderById: async (orderId) => {
-    await new Promise((resolve) => setTimeout(resolve, 200));
+    await new Promise((resolve) => setTimeout(resolve, 180));
 
     const allOrders = readStorage(ORDERS_KEY, []);
-    const order = allOrders.find(
-      (o) => o._id === orderId || o.id === orderId
-    );
+    const order = allOrders.find((o) => o._id === orderId || o.id === orderId);
 
     if (!order) {
       throw new Error(`Order #${orderId} was not found.`);
@@ -290,5 +319,31 @@ export const storageService = {
 
     return { order };
   },
-};
 
+  // ==================== VERIFIED PRODUCT REVIEWS ====================
+  getProductReviews: (productId) => {
+    const allReviews = readStorage(REVIEWS_KEY, INITIAL_REVIEWS);
+    return allReviews[String(productId)] || [];
+  },
+
+  addProductReview: (productId, { author, city = 'India', rating, title, comment }) => {
+    const allReviews = readStorage(REVIEWS_KEY, INITIAL_REVIEWS);
+    const key = String(productId);
+    const existing = allReviews[key] || [];
+
+    const newReview = {
+      id: 'rev_' + Date.now().toString(36),
+      author: author.trim() || 'Verified Patron',
+      city: city.trim() || 'India',
+      rating: Math.max(1, Math.min(5, Number(rating) || 5)),
+      title: title.trim() || 'Verified Purchase',
+      comment: comment.trim(),
+      verified: true,
+      createdAt: new Date().toISOString(),
+    };
+
+    allReviews[key] = [newReview, ...existing];
+    writeStorage(REVIEWS_KEY, allReviews);
+    return allReviews[key];
+  },
+};

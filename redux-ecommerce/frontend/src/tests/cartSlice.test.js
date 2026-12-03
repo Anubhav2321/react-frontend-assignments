@@ -3,9 +3,12 @@ import cartReducer, {
   addToCart,
   removeFromCart,
   updateQuantity,
+  applyCoupon,
+  removeCoupon,
   clearCart,
   selectCartItemCount,
   selectCartSubtotal,
+  selectCartDiscount,
   selectCartEstimatedShipping,
   selectCartEstimatedTax,
   selectCartEstimatedTotal,
@@ -125,6 +128,20 @@ describe('Redux cartSlice unit tests', () => {
       expect(selectCartEstimatedShipping(emptyState)).toBe(0);
       expect(selectCartEstimatedTax(emptyState)).toBe(0);
       expect(selectCartEstimatedTotal(emptyState)).toBe(0);
+    });
+
+    it('should apply and remove valid promo codes accurately', () => {
+      let state = cartReducer(undefined, addToCart({ product: { ...sampleProduct1, price: 2000 }, quantity: 1 }));
+      state = cartReducer(state, applyCoupon('atelier15'));
+      expect(state.couponCode).toBe('ATELIER15');
+
+      const wrappedState = { cart: state };
+      expect(selectCartDiscount(wrappedState)).toBe(300.0); // 15% of 2000
+      expect(selectCartEstimatedTax(wrappedState)).toBe(85.0); // 5% of (2000 - 300)
+      expect(selectCartEstimatedTotal(wrappedState)).toBe(1785.0); // 1700 + 0 + 85
+
+      state = cartReducer(state, removeCoupon());
+      expect(state.couponCode).toBeNull();
     });
   });
 });
